@@ -436,6 +436,3 @@ def test_bundled_configs_construct():
     full = Calculator(config="full").spis
     assert {s for s in full if s.startswith("cgc_")} == set(BUNDLED)
     assert "signed" not in full["cgc_p-bic"].labels
-    fast = Calculator(config="fast").spis
-    assert "cgc_p-bic" in fast
-    assert not {"cgc_p-1", "cgc_p-2", "cgc_p-bic_coef"} & set(fast)

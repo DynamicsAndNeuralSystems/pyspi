@@ -580,7 +580,5 @@ def test_bundled_configs_construct_the_new_spis():
     assert set(full["tailasym_q-0-95"].labels) & traits == {"undirected", "signed"}
     assert "time-dependent" in full["es_asym_q-0-9"].labels
     assert "contemporaneous" in full["tailasym_q-0-9"].labels
-    fast = load_spis_from_yaml(resolve_config("fast"), quiet=True)
-    assert {"es_asym_q-0-95", "tailasym_q-0-95"} <= set(fast)
     calc = Calculator(config="full")
     assert BUNDLED <= set(calc.spis)

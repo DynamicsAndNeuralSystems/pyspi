@@ -128,3 +128,17 @@ def test_a_not_appropriate_spi_is_reported_and_is_not_a_failure(data_file, tmp_p
     assert res.errors == {}
     (reason,) = res.not_appropriate.values()
     assert "order 20 needs at least 61 observations" in reason
+
+
+def test_config_fast_says_it_loads_benchmarked_p90(monkeypatch, data_file, capsys):
+    seen = {}
+
+    def spy(**kwargs):
+        seen.update(kwargs)
+        raise ValueError("stop before computing")
+
+    monkeypatch.setattr(cli, "Calculator", spy)
+    with pytest.raises(SystemExit, match="stop before computing"):
+        cli.main(["compute", "--data", str(data_file), "--config", "fast"])
+    assert seen["config"] == "benchmarked_p90"
+    assert "--config fast is deprecated and now loads benchmarked_p90" in capsys.readouterr().err

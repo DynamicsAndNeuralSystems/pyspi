@@ -178,12 +178,10 @@ def test_calculator_round_trip(tmp_path):
     np.testing.assert_allclose(got, ref, rtol=1e-10, atol=1e-12, equal_nan=True)
 
 
-def test_full_and_fast_configs_construct():
+def test_full_config_constructs():
     full = set(Calculator(config="full").spis)
     assert {f"pcorr_{e}" for e in BUNDLED} <= full
     assert not any(k.startswith("pcorr-sq") for k in full)
-    fast = set(Calculator(config="fast").spis)
-    assert {"pcorr_EmpiricalCovariance", "pcorr_LedoitWolf"} <= fast
 
     path = os.path.join(os.path.dirname(pyspi.__file__), "configs", "full.yaml")
     with open(path) as fh:

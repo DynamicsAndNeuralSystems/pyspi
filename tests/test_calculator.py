@@ -63,7 +63,7 @@ def test_whether_calculator_computes():
 
 @pytest.mark.parametrize("config", [
     'fabfour',
-    'fast',
+    'benchmarked_p90',
     'sonnet'
 ])
 def test_whether_calculator_instantiates_with_bundled_configs(config):
@@ -190,7 +190,7 @@ def test_data_object_process_and_observations(shape, n_procs_expected, n_obs_exp
     assert calc.dataset.n_processes == n_procs_expected, f"Number of processes returned by Calculator ({calc.dataset.n_processes}) does not match exepected: {n_procs_expected}"
 
 EXPECTED_CONFIGS = [
-    "full", "fast", "sonnet", "fabfour",
+    "full", "sonnet", "fabfour",
     "benchmarked_p80", "benchmarked_p90", "benchmarked_p95", "benchmarked_p99",
 ]
 
@@ -298,7 +298,7 @@ def test_config_bare_class_entry_uses_defaults(tmp_path):
     ("full", 2, 100),
     ("full", 5, 100),
     ("fabfour", 8, 100),
-    ("fast", 10, 100),
+    ("benchmarked_p90", 10, 100),
     ("sonnet", 3, 100)
 ])
 def test_whether_table_shape_correct_before_compute(config, procs, obs):

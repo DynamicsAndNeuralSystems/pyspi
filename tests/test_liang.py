@@ -371,5 +371,3 @@ def test_bundled_configs_construct_every_variant():
         assert ("multivariate" if "cond" in ident else "bivariate") in labels
         assert not {"bivariate", "multivariate"} <= labels
     assert set(IDENTIFIERS) <= set(Calculator(config="full").spis)
-    fast = load_spis_from_yaml(resolve_config("fast"), quiet=True)
-    assert [i for i in fast if i.startswith("liang")] == ["liang_norm_k-1"]

@@ -23,10 +23,10 @@ python -m bench.bench_compute --preset scaling --config full
 python -m bench.bench_compute --preset parallel --config benchmarked_p90
 
 # Custom grid
-python -m bench.bench_compute --m 8,16,32 --t 200,800 --n-jobs 1,4,8 --config fast
+python -m bench.bench_compute --m 8,16,32 --t 200,800 --n-jobs 1,4,8 --config benchmarked_p90
 ```
 
-`--config` takes a bundled config name (`full`, `fast`, `sonnet`, `fabfour`,
+`--config` takes a bundled config name (`full`, `sonnet`, `fabfour`,
 `benchmarked_p80/p90/p95/p99`) or a path to your own YAML — it is passed
 straight to `pyspi.calculator.resolve_config`, so the two forms behave exactly
 as they do for `Calculator(config=...)`.
