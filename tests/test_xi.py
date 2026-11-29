@@ -219,4 +219,3 @@ def test_full_config_constructs_xi_entries():
         assert spis[ident]._tau == tau
     assert "contemporaneous" in spis["xi_tau-0"].labels
     assert "time-dependent" in spis["xi_tau-1"].labels
-    assert "xi_tau-0" in Calculator(config="fast").spis

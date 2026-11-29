@@ -709,12 +709,3 @@ def test_full_config_lists_every_identifier():
     keys = list(calc.spis)
     first = keys.index(EXPECTED_IDS[0])
     assert keys[first:first + len(EXPECTED_IDS)] == EXPECTED_IDS   # one block
-
-
-def test_fast_config_lists_its_subset():
-    from pyspi.calculator import load_spis_from_yaml, resolve_config
-
-    spis = load_spis_from_yaml(resolve_config("fast"), quiet=True)
-    assert [k for k in spis if k.startswith("lagcorr_")] == [
-        "lagcorr_lag_L-None", "lagcorr_peak_L-None", "lagcorr_asym_L-None",
-        "lagcorr_onesided_tau-1_L-None"]

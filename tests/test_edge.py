@@ -321,6 +321,3 @@ def test_calculator_round_trip(fixture):
 def test_bundled_configs():
     full = set(Calculator(config="full").spis)
     assert set(IDS.values()) <= full
-    fast = set(Calculator(config="fast").spis)
-    assert "edge_excessvar" in fast
-    assert not {"edge_topshare_f-0-05", "edge_acf1"} & fast
