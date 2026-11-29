@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0
+## 3.0.0 (2026-11-30)
 
 A major overhaul.
 The Java/JIDT dependency is gone, the `Calculator` API is simplified, and several long-standing correctness bugs are fixed.

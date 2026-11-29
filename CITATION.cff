@@ -27,6 +27,7 @@ keywords:
   - time-series analysis
 license: GPL-3.0-or-later
 version: 3.0.0
+date-released: '2026-11-30'
 preferred-citation:
   type: article
   title: Unifying pairwise interactions in complex dynamics
