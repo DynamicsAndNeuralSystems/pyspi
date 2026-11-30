@@ -128,3 +128,12 @@ def test_a_not_appropriate_spi_is_reported_and_is_not_a_failure(data_file, tmp_p
     assert res.errors == {}
     (reason,) = res.not_appropriate.values()
     assert "order 20 needs at least 61 observations" in reason
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_quiet_hides_the_progress_bar(data_file, tmp_path, capsys, quiet):
+    flags = ["--quiet"] if quiet else []
+    assert cli.main(["compute", "--data", str(data_file), "--config", "fabfour",
+                     "--output", str(tmp_path / "out.npz"), *flags]) == 0
+    err = capsys.readouterr().err
+    assert ("Processing [" in err) is not quiet

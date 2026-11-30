@@ -99,8 +99,9 @@ def _refuse_non_finite(data, name, first_index=0):
     # Inf as well as NaN: with zscore=False an Inf would reach the SPIs.
     bad = ~np.isfinite(data)
     if bad.any():
+        subject = "The dataset" if name is None else f"Dataset {name}"
         raise ValueError(
-            f"Dataset {name} contains non-finite values (NaN/inf) in "
+            f"{subject} contains non-finite values (NaN/inf) in "
             f"processes: {np.unique(np.where(bad)[0]) + first_index}."
         )
 
@@ -556,8 +557,9 @@ class Data:
 
         if verbose:
             logger.info(
-                'Dataset "%s" now has properties: %d processes, %d observations, %d replications',
-                name, self.n_processes, self.n_observations, self.n_replications,
+                '%s now has properties: %d processes, %d observations, %d replications',
+                "The dataset" if name is None else f'Dataset "{name}"',
+                self.n_processes, self.n_observations, self.n_replications,
             )
 
     def add_process(self, proc, verbose=False):
