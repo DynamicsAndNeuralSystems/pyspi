@@ -104,7 +104,12 @@ def _johansen(endog, det_order, k_ar_diff, pair):
     i, j = pair
     owner = "Johansen cointegration"
     try:
-        stats = coint_johansen(endog, det_order=det_order, k_ar_diff=k_ar_diff)
+        # statsmodels' cast of a complex `eig` (NumPy 2.5's, even for real
+        # eigenvalues) to real warns; the imaginary parts are checked below.
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", np.exceptions.ComplexWarning)
+            stats = coint_johansen(endog, det_order=det_order,
+                                   k_ar_diff=k_ar_diff)
     except np.linalg.LinAlgError as err:
         # Raised by the inversions or the Cholesky factorisation of the
         # residual covariances inside the test. The residuals are not

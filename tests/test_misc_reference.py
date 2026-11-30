@@ -121,6 +121,43 @@ def test_johansen_reports_the_rank_zero_trace_and_max_eigenvalue_statistics():
         assert not np.allclose(lin[off], trace[off])
 
 
+@pytest.mark.parametrize("seed", [0, 1, 2])
+def test_johansen_gives_the_same_values_without_a_warning_when_eig_is_complex(
+        seed, monkeypatch):
+    """NumPy 2.5's `eig` returns complex arrays even for real eigenvalues.
+
+    statsmodels then casts the statistics to real with a ComplexWarning. The
+    values must be those of a real `eig`, with no warning, for both statistics,
+    both trend orders and both lag orders.
+    """
+    from statsmodels.tsa.vector_ar.vecm import coint_johansen
+
+    from pyspi.statistics.misc import Cointegration
+
+    arr = np.random.default_rng(seed).standard_normal((3, 300))
+    spis = [Cointegration("johansen", statistic, det_order, k_ar_diff)
+            for statistic in ("trace_stat", "max_eig_stat")
+            for det_order in (0, 1) for k_ar_diff in (1, 10)]
+    data = Data(arr, dim_order="ps")
+    reference = [spi.multivariate(data) for spi in spis]
+
+    real_eig = np.linalg.eig
+    monkeypatch.setattr(np.linalg, "eig", lambda a: tuple(
+        np.asarray(part, dtype=complex) for part in real_eig(a)))
+    with pytest.warns(np.exceptions.ComplexWarning):
+        coint_johansen(arr[:2].T, 0, 1)
+
+    data = Data(arr, dim_order="ps")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        values = [spi.multivariate(data) for spi in spis]
+    assert not [w for w in caught
+                if issubclass(w.category, np.exceptions.ComplexWarning)]
+    for spi, value, ref in zip(spis, values, reference):
+        np.testing.assert_allclose(value, ref, rtol=1e-12, equal_nan=True,
+                                   err_msg=spi.identifier)
+
+
 def test_aeg_is_the_engle_granger_tstat_of_the_column_regressed_on_the_row():
     """``coint_aeg`` puts the regressor on the row, like ``lmfit_*``.
 
