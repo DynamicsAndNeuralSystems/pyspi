@@ -222,6 +222,28 @@ def test_summary_counts_a_not_appropriate_spi_apart_from_the_failed(serial):
     assert "2 not appropriate" in repr(serial)
 
 
+def test_printed_summary_counts_as_summary_does(serial, capsys):
+    """Not appropriate SPIs are results in the printout too, not failures."""
+    from pyspi.utils import inspect_calc_results
+
+    inspect_calc_results(serial)
+    out = capsys.readouterr().out
+    summary = serial.summary()
+    n_failed, n_na = summary["n_failed"], summary["n_not_appropriate"]
+    assert n_failed and n_na
+    assert (f"Number of SPIs computed without error: "
+            f"{summary['n_spis'] - n_failed} ") in out
+    assert f"including {n_na} not appropriate for this dataset" in out
+    assert f"Number of SPIs that failed: {n_failed} " in out
+    rows = dict(line.split("|")[:2] for line in out.splitlines()
+                if line.count("|") == 2)
+    rows = {k.strip(): v.strip() for k, v in rows.items()}
+    assert rows["Not appropriate"] == str(n_na)
+    assert rows["Failed"] == str(n_failed)
+    for key in summary["not_appropriate"]:
+        assert key not in out.split("SPI(s) failed")[-1]
+
+
 def test_a_not_appropriate_spi_warns_that_it_is_not_appropriate():
     with pytest.MonkeyPatch.context() as mp:
         mp.syspath_prepend(TESTS_DIR)

@@ -518,10 +518,13 @@ def inspect_calc_results(calc):
     """
     Print a summary of a computed Calculator's results.
 
-    SPIs are counted as successful, "NaNs" (no good off-diagonal value) or
-    "Partial NaNs" (some), from ``calc.quality``. Each SPI listed under the
-    last two shows what its other cells are (error, NaN, Inf, -Inf, complex),
-    with counts. The total time and the slowest SPIs are printed too.
+    Each SPI is counted as successful (every off-diagonal value good), not
+    appropriate (in ``calc.not_appropriate``, or no good value and no error:
+    NaN is its result), partial (some good values) or failed (in
+    ``calc.errors``), as :meth:`~pyspi.calculator.Calculator.summary` counts
+    them. Each SPI listed under the last three shows what its other cells
+    are (error, NaN, Inf, -Inf, complex), with counts. The total time and
+    the slowest SPIs are printed too.
 
     Parameters
     ----------
@@ -538,7 +541,10 @@ def inspect_calc_results(calc):
     num_procs = calc.dataset.n_processes
     off_diagonal = ~np.eye(num_procs, dtype=bool)
     quality = getattr(calc, 'quality', None)
-    spi_results = dict({'Successful': list(), 'NaNs': list(), 'Partial NaNs': list()})
+    errors = getattr(calc, 'errors', {})
+    not_appropriate = getattr(calc, 'not_appropriate', {})
+    spi_results = {'Successful': [], 'Not appropriate': [], 'Partial': [],
+                   'Failed': []}
     breakdown = {}
     all_cells = []
     for key in calc.spis.keys():
@@ -554,12 +560,21 @@ def inspect_calc_results(calc):
         elif not q.size:
             # One process: there is no pair, so no value to compute.
             breakdown[key] = "no off-diagonal values"
-        if bad.size == q.size:
-            spi_results['NaNs'].append(key)
+        if key in errors:
+            spi_results['Failed'].append(key)
+        elif key in not_appropriate or bad.size == q.size:
+            spi_results['Not appropriate'].append(key)
         elif bad.size:
-            spi_results['Partial NaNs'].append(key)
+            spi_results['Partial'].append(key)
         else:
             spi_results['Successful'].append(key)
+
+    n_failed = len(spi_results['Failed'])
+    n_computed = total_num_spis - n_failed
+    n_not_appropriate = len(spi_results['Not appropriate'])
+
+    def share(count):
+        return f"{count / total_num_spis * 100:.2f}%" if total_num_spis else "-"
 
     # print summary
     double_line_60 = "="*60
@@ -567,30 +582,33 @@ def inspect_calc_results(calc):
     print("\nSPI Computation Results Summary")
     print(double_line_60)
     print(f"\nTotal number of SPIs attempted: {total_num_spis}")
-    print(f"Number of SPIs successfully computed: {len(spi_results['Successful'])} ({len(spi_results['Successful']) / total_num_spis * 100:.2f}%)")
+    print(f"Number of SPIs computed without error: {n_computed} "
+          f"({share(n_computed)}), including {n_not_appropriate} not "
+          f"appropriate for this dataset (NaN)")
+    print(f"Number of SPIs that failed: {n_failed} ({share(n_failed)})")
     if all_cells:
         cells = quality_summary(np.concatenate(all_cells))
         print("Off-diagonal values: " + ", ".join(f"{n} {label}" for label, n in cells.items()))
     print(single_line_60)
     _print_timing_summary(calc)
-    print("Category       | Count | Percentage")
+    print("Category        | Count | Percentage")
     print(single_line_60)
     for category, spis in spi_results.items():
-        count = len(spis)
-        percentage = (count / total_num_spis) * 100
-        print(f"{category:14} | {count:5} | {percentage:6.2f}%")
+        print(f"{category:15} | {len(spis):5} | {share(len(spis)):>7}")
     print(single_line_60)
 
-    if spi_results['NaNs']:
-        print(f"\n[{len(spi_results['NaNs'])}] SPI(s) produced NaN outputs:")
+    headings = {
+        'Not appropriate': "SPI(s) not appropriate for this dataset (NaN is the result)",
+        'Partial': "SPI(s) with some values that are not good",
+        'Failed': "SPI(s) failed (see calc.errors)",
+    }
+    for category, heading in headings.items():
+        spis = spi_results[category]
+        if not spis:
+            continue
+        print(f"\n[{len(spis)}] {heading}:")
         print(single_line_60)
-        for i, spi in enumerate(spi_results['NaNs']):
-            print(f"{i+1}. {spi} ({breakdown[spi]})")
-        print(single_line_60 + "\n")
-    if spi_results['Partial NaNs']:
-        print(f"\n[{len(spi_results['Partial NaNs'])}] SPIs which produced partial NaN outputs:")
-        print(single_line_60)
-        for i, spi in enumerate(spi_results['Partial NaNs']):
+        for i, spi in enumerate(spis):
             print(f"{i+1}. {spi} ({breakdown[spi]})")
         print(single_line_60 + "\n")
 
