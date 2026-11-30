@@ -341,13 +341,14 @@ def _near_copy_pair(s, seed=3, T=1000):
 
 
 # phi_G of `_near_copy_pair(s)`, from the stationarity equations of its
-# definition solved in 60-digit arithmetic (mpmath) from the same double
-# precision covariances. rel is the precision those covariances allow:
-# the 60-digit value moves by 1e-7 under one-ulp changes to the data at
-# s = 1e-5, whose covariance of past and present is just above the 1e-12
-# floor of IntegratedInformation, and by 2e-9 at s = 1e-4.
+# definition solved in 60-digit arithmetic (mpmath) from the double
+# precision covariances of one platform. rel is the precision those
+# covariances allow. At s = 1e-5 the covariance of past and present is just
+# above the 1e-12 floor of IntegratedInformation, and the minimum moves by
+# 2e-3 relative between BLAS libraries that round the covariance products
+# differently; at s = 1e-4 it moves by 2e-9 under one-ulp changes to the data.
 _NEAR_COPY_PHI_G = [
-    (1e-5, 0.0002472873952573998, 1e-3),
+    (1e-5, 0.0002472873952573998, 1e-2),
     (1e-4, 0.00024771609955474556, 1e-5),
     (1e-3, 0.00024765836536489713, 1e-7),
     (1e-2, 0.0002470742558929484, 1e-10),
