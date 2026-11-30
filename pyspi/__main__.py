@@ -71,7 +71,8 @@ def main(argv=None) -> int:
     cp.add_argument("--no-zscore", action="store_true",
                     help="Skip z-scoring each time series before computing.")
     cp.add_argument("--quiet", action="store_true",
-                    help="Suppress INFO logging; show warnings/errors only.")
+                    help="Suppress INFO logging and the progress bar; show "
+                         "warnings/errors only.")
     cp.add_argument("--allow-partial", action="store_true",
                     help="Exit 0 even if some SPIs failed. The default is to "
                          "exit 1 whenever calc.errors is non-empty: a results "
@@ -120,6 +121,7 @@ def main(argv=None) -> int:
         checkpoint_dir=args.checkpoint_dir,
         resume=not args.no_resume,
         mp_context=args.mp_context,
+        progress=not args.quiet,
     )
 
     calc.save(out)

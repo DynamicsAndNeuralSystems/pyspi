@@ -1588,7 +1588,8 @@ class Calculator:
         iterable = tqdm(spi_keys) if progress else spi_keys
         for key in iterable:
             if progress:
-                iterable.set_description(f"Processing [{self._name}: {key}]")
+                label = key if self._name is None else f"{self._name}: {key}"
+                iterable.set_description(f"Processing [{label}]")
             # The primitive the workers use, so both paths agree on failures.
             res = _parallel.execute_spi(self._spis[key], self.dataset, key, M)
             self._record(key, res)
