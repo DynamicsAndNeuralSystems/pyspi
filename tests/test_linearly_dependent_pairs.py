@@ -3,7 +3,9 @@
 Parametric spectral GC fits a VAR whose Yule-Walker equations and innovation
 covariance it inverts, the Wilson-derived SPIs (nonparametric spectral GC,
 directed coherence, ...) factorise the pair's spectral matrix from its
-zero-lag covariance, and Johansen's test inverts two residual covariances.
+zero-lag covariance, Johansen's test inverts two residual covariances, and
+integrated information takes log-determinants of the covariance of the pair's
+past and present.
 For a series and a scaled and shifted, or nearly exact, copy of it those
 matrices are singular, or singular to the precision they are computed with,
 so that pair is NaN with ``Quality.NAN`` and its reason in
@@ -22,6 +24,8 @@ from pyspi.base import NotAppropriate
 from pyspi.calculator import Calculator
 from pyspi.data import Data
 from pyspi.quality import Quality
+from pyspi.lib.phi_native import logdet
+from pyspi.statistics.infotheory import IntegratedInformation
 from pyspi.statistics.misc import Cointegration
 from pyspi.statistics.spectral import (
     DirectDirectedTransferFunction,
@@ -53,6 +57,12 @@ CONFIG = {
              "det_order": 0, "k_ar_diff": 1},
             {"method": "johansen", "statistic": "trace_stat",
              "det_order": 1, "k_ar_diff": 10},
+        ]},
+    },
+    ".statistics.infotheory": {
+        "IntegratedInformation": {"labels": ["undirected"], "configs": [
+            {"phitype": "star"},
+            {"phitype": "Geo"},
         ]},
     },
 }
@@ -95,7 +105,7 @@ def test_only_the_dependent_pair_is_not_appropriate(kind, tmp_path):
     calc = _calculator(_with_copy(kind), tmp_path)
     procs = list(calc.dataset.procnames)
     assert not calc.errors and not calc.pair_errors
-    assert len(calc.spis) == 6
+    assert len(calc.spis) == 8
     off = ~np.eye(4, dtype=bool)
     for key in calc.spis:
         q = calc.quality[key].to_numpy()
@@ -403,3 +413,34 @@ def test_johansen_accepts_eigenvalues_at_rounding_level_below_zero(monkeypatch):
     data = Data(_near_copy(1e-2), dim_order="ps")
     value = Cointegration(method="johansen", det_order=0).bivariate(data, i=0, j=2)
     assert np.isfinite(value)
+
+
+@pytest.mark.parametrize("phitype", ["star", "Geo"])
+def test_integrated_information_refuses_a_delayed_copy(phitype):
+    """x1(t) = x0(t - 1): the covariance of past and present is singular."""
+    data = Data(_lagged_copy(), dim_order="ps")
+    spi = IntegratedInformation(phitype=phitype)
+    for i, j in ((0, 1), (1, 0)):
+        with pytest.raises(NotAppropriate, match="linearly dependent"):
+            spi.bivariate(data, i=i, j=j)
+    assert np.isfinite(spi.bivariate(data, i=0, j=2))
+
+
+@pytest.mark.parametrize("s", [1e-12, 1e-9, 1e-7, 1e-6, 3e-6, 1e-5, 1e-3, 1e-1])
+def test_phi_star_of_a_near_copy_is_refused_or_non_negative(s):
+    """Below the 1e-12 floor the pair is refused; above it phi* is a
+    non-negative value, never the rounding of a singular log-determinant."""
+    data = Data(_near_copy(s), dim_order="ps")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            value = IntegratedInformation(phitype="star").bivariate(data, i=0, j=1)
+        except NotAppropriate:
+            return
+    assert np.isreal(value) and value >= 0
+
+
+def test_logdet_of_a_singular_covariance_is_real():
+    a = np.random.default_rng(1).standard_normal((5, 3))
+    value = logdet(a @ a.T)
+    assert isinstance(value, np.floating) and np.isfinite(value)
