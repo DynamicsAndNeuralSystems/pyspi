@@ -96,3 +96,21 @@ def test_compute_n_jobs_minus_one_uses_available_cores(monkeypatch):
                         lambda n: seen.setdefault("n", n))
     calc.compute(n_jobs=-1, progress=False)
     assert seen["n"] == 1 and not calc.errors
+
+
+def _import_warnings(module):
+    """Warnings emitted by importing ``module`` in a fresh interpreter without h5py."""
+    code = (
+        "import sys, warnings\n"
+        "sys.modules['h5py'] = None\n"
+        "warnings.simplefilter('always')\n"
+        f"import {module}\n"
+    )
+    return subprocess.run([sys.executable, "-c", code], check=True,
+                          capture_output=True, text=True).stderr
+
+
+def test_import_does_not_pass_on_tslearns_h5py_warning():
+    """tslearn warns on import that h5py is missing; pyspi does not use hdf5 files."""
+    assert "h5py not installed" in _import_warnings("tslearn.barycenters")
+    assert "h5py" not in _import_warnings("pyspi.statistics.distance")

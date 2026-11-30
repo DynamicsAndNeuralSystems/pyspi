@@ -10,12 +10,17 @@ import numba
 import numpy as np
 from scipy.stats import rankdata
 from sklearn.metrics import pairwise_distances, pairwise_kernels
-from tslearn.barycenters import (
-    euclidean_barycenter,
-    dtw_barycenter_averaging,
-    dtw_barycenter_averaging_subgradient,
-    softdtw_barycenter,
-)
+# tslearn warns on import when h5py is missing, which only its hdf5 file
+# input and output need; pyspi does not use them.
+with warnings.catch_warnings():
+    warnings.filterwarnings("ignore", message="h5py not installed",
+                            category=UserWarning)
+    from tslearn.barycenters import (
+        euclidean_barycenter,
+        dtw_barycenter_averaging,
+        dtw_barycenter_averaging_subgradient,
+        softdtw_barycenter,
+    )
 import tslearn.metrics
 
 from pyspi.base import (
