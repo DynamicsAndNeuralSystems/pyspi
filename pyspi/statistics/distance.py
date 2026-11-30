@@ -1191,8 +1191,10 @@ class DynamicTimeWarping(TimeWarping):
     @parse_bivariate
     def bivariate(self, data, i=None, j=None):
         z = data.to_numpy(squeeze=True)
-        x = np.ascontiguousarray(z[i], dtype=np.double)
-        y = np.ascontiguousarray(z[j], dtype=np.double)
+        # Writeable copies: the dataset's arrays are read-only, which
+        # dtaidistance's C library refuses.
+        x = np.array(z[i], dtype=np.double)
+        y = np.array(z[j], dtype=np.double)
         constraint = self._global_constraint
         n = min(len(x), len(y))
 
