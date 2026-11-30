@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.0.1 (2026-11-30)
+
+A patch release.
+Values change only for `phi_star_*` and `phi_Geo_*`, and only for the pairs described under Fixed.
+`COMPUTATION_VERSION` is 3.0.1, so a checkpoint written by 3.0.0 does not resume under it.
+
+### Fixed
+
+- **`phi_star_*` and `phi_Geo_*` gave arbitrary values for a linearly dependent pair**: a negative φ* for a near copy, and values near 18 for a delayed or affine copy, all recorded as successful.
+  A pair whose covariance of past and present is singular is now not appropriate, as for `sgc_*`, `dcoh_*` and `coint_johansen_*` (#237).
+- **`phi_Geo_*` stalled far from its minimum for a near copy** (values near 20 where the minimum is about 2.5e-4), without warning.
+  φ_G is now found by iterated generalised least squares, which reaches the minimum for every pair and is about 8 times faster.
+  Other pairs change by at most 5e-7 (#239).
+- **`DynamicTimeWarping.bivariate` fell back to tslearn** with a warning that dtaidistance's C library was unavailable, because it passed read-only arrays.
+  It now passes copies; values are unchanged (#238).
+- **dtaidistance logged an error for every `DynamicTimeWarping` SPI when its compiled library could not be loaded**, as with dtaidistance 2.5's macOS wheels.
+  It now gives one warning that says how to fix it, and computes with dtaidistance's pure-Python implementation; values are unchanged (#236).
+- **Johansen cointegration SPIs emitted a `ComplexWarning` for every pair under NumPy 2.5.**
+  The warning is no longer passed on; values are unchanged (#235).
+
+### Changed
+
+- **The summary printed after `compute()` counts SPIs that are not appropriate for the dataset as results, not failures**, as `calc.summary()` does (#232).
+- **Messages about a dataset with no name say "the dataset" instead of "None"**, and `pyspi compute --quiet` also hides the progress bar (#233).
+
 ## 3.0.0 (2026-11-30)
 
 A major overhaul.

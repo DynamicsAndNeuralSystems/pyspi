@@ -605,9 +605,7 @@ SCHEMA_VERSION = 1
 # results that differ only by implementation. It is the release number at a
 # release, and `<release>.r<revision>` for each later change that alters
 # values, each logged here in one line; only equality is ever tested.
-#   3.0.0.r1  phi_star_* and phi_Geo_*: a linearly dependent pair is not
-#             appropriate (#237); phi_Geo_* is found by iterated GLS (#239).
-COMPUTATION_VERSION = "3.0.0.r1"
+COMPUTATION_VERSION = "3.0.1"
 
 
 def read_manifest(checkpoint_dir: Path):
