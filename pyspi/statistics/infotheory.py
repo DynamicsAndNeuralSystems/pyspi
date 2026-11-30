@@ -2757,8 +2757,11 @@ class IntegratedInformation(Undirected, Unsigned):
     (``pyspi.lib.phi_native``). It is not appropriate (``NotAppropriate``,
     NaN in a Calculator table) when the ``T - delay`` aligned samples do not
     exceed 4, the dimension of the pair's joint past and present, where the
-    sample covariance is singular (``T < delay + 5``). NaN when the estimate
-    fails otherwise, for example for a singular covariance.
+    sample covariance is singular (``T < delay + 5``), and for a pair whose
+    covariance of past and present is singular: two linearly dependent
+    series, at zero lag or through the delay
+    (``pyspi.utils.singular_covariance_error``). NaN when the estimate fails
+    otherwise.
 
     References
     ----------
@@ -2800,7 +2803,7 @@ class IntegratedInformation(Undirected, Unsigned):
     def bivariate(self, data, i=None, j=None):
         # Not caught here: `fill_pairwise` sets a failed pair to NaN with a
         # warning, and a failure on every pair reaches `Calculator.errors`.
-        from pyspi.lib.phi_native import phi_comp
+        from pyspi.lib.phi_native import cov_comp, phi_comp
 
         P = np.array([1, 2])
         X = data.to_numpy(squeeze=True)[[i, j]]
@@ -2808,6 +2811,17 @@ class IntegratedInformation(Undirected, Unsigned):
         _require_gaussian_samples(
             X.shape[1] - self._delay, 4, "integrated information",
             f"the pair's past and present at delay = {self._delay}")
+        # Both phi types take log-determinants of this covariance and its
+        # blocks, which are not defined when it is singular.
+        cov = cov_comp(X, self._delay)
+        joint = np.block([[cov["Cov_X"], cov["Cov_XY"]],
+                          [cov["Cov_XY"].T, cov["Cov_Y"]]])
+        err = utils.singular_covariance_error(
+            self.identifier, i, j, joint,
+            "the Gaussian entropies of integrated information are not defined",
+            of="the covariance of their past and present")
+        if err is not None:
+            raise err
 
         params = {"tau": self._delay}
         options = {

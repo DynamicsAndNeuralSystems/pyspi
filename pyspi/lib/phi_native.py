@@ -26,7 +26,7 @@ from scipy.optimize import minimize
 
 def logdet(X):
     """
-    Log-determinant of a square matrix, computed stably.
+    Log-determinant of a real symmetric matrix, computed stably.
 
     Uses a Cholesky factorisation, falling back to the eigenvalues above
     1e-12 when ``X`` is not positive definite.
@@ -34,7 +34,7 @@ def logdet(X):
     Parameters
     ----------
     X : ndarray
-        Square matrix.
+        Real symmetric matrix, such as a covariance.
 
     Returns
     -------
@@ -49,7 +49,9 @@ def logdet(X):
         return 2 * np.sum(np.log(np.diag(L)))
     except LinAlgError:
         # Fallback to eigenvalue decomposition for general case
-        eigenvals = np.linalg.eigvals(X)
+        # eigvalsh gives real eigenvalues for a symmetric matrix, where
+        # eigvals can return a complex array.
+        eigenvals = np.linalg.eigvalsh(X)
         eigenvals = eigenvals[eigenvals > 1e-12]  # Filter out numerical zeros
         if len(eigenvals) == 0:
             return -np.inf
