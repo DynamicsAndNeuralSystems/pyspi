@@ -325,3 +325,74 @@ def test_integrated_information_failure_reaches_calc_errors(monkeypatch):
     data = Data(np.random.default_rng(0).standard_normal((3, 100)))
     with pytest.raises(np.linalg.LinAlgError, match="singular"):
         IntegratedInformation().multivariate(data)
+
+
+def _near_copy_pair(s, seed=3, T=1000):
+    """An AR(1) series and a copy of it plus a second AR(1) series times
+    ``s``, standardised. The two pasts are nearly collinear, so the full
+    model's coefficients are of order 1/s."""
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal((2, T))
+    X = np.zeros((2, T))
+    for t in range(1, T):
+        X[:, t] = 0.9 * X[:, t - 1] + noise[:, t]
+    X = np.vstack([X[0], X[0] + s * X[1]])
+    return (X - X.mean(axis=1, keepdims=True)) / X.std(axis=1, ddof=1, keepdims=True)
+
+
+# phi_G of `_near_copy_pair(s)`, from the stationarity equations of its
+# definition solved in 60-digit arithmetic (mpmath) from the same double
+# precision covariances. rel is the precision those covariances allow:
+# the 60-digit value moves by 1e-7 under one-ulp changes to the data at
+# s = 1e-5, whose covariance of past and present is just above the 1e-12
+# floor of IntegratedInformation, and by 2e-9 at s = 1e-4.
+_NEAR_COPY_PHI_G = [
+    (1e-5, 0.0002472873952573998, 1e-3),
+    (1e-4, 0.00024771609955474556, 1e-5),
+    (1e-3, 0.00024765836536489713, 1e-7),
+    (1e-2, 0.0002470742558929484, 1e-10),
+]
+
+
+@pytest.mark.parametrize("s, expected, rel", _NEAR_COPY_PHI_G,
+                         ids=[f"s={c[0]:g}" for c in _NEAR_COPY_PHI_G])
+def test_phi_g_of_a_near_copy_is_its_minimum(s, expected, rel):
+    """A solver started from the full model's coefficients stalls far from
+    the minimum here (10 to 20 for s <= 1e-3), without warning."""
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        value = _phi(_near_copy_pair(s), "Geo")
+    assert value == pytest.approx(expected, rel=rel)
+
+
+def test_phi_g_of_a_three_unit_partition_is_its_minimum():
+    """Parts {0} and {1, 2}: A' has a 1 x 1 and a 2 x 2 block, five free
+    numbers, minimised here by BFGS on the definition."""
+    from scipy.optimize import minimize
+    from pyspi.lib.phi_native import phi_comp
+
+    rng = np.random.default_rng(7)
+    A0 = np.array([[0.6, 0.2, 0.0], [0.3, 0.5, 0.2], [0.0, -0.3, 0.4]])
+    X = np.zeros((3, 2000))
+    for t in range(1, X.shape[1]):
+        X[:, t] = A0 @ X[:, t - 1] + rng.standard_normal(3)
+    S_X, S_XY, S_Y = _past_present_covariances(X)
+    A = np.linalg.solve(S_X, S_XY).T
+    S_E = S_Y - S_XY.T @ np.linalg.solve(S_X, S_XY)
+    free = np.array([[True, False, False], [False, True, True],
+                     [False, True, True]])
+
+    def objective(a):
+        A_p = np.zeros((3, 3))
+        A_p[free] = a
+        D = A - A_p
+        S = S_E + D @ S_X @ D.T
+        grad = -2 * np.linalg.solve(S, D @ S_X)[free]
+        return 0.5 * (_logdet(S) - _logdet(S_E)), 0.5 * grad
+
+    expected = minimize(objective, A[free], jac=True, method="BFGS",
+                        options={"gtol": 1e-14}).fun
+    value = phi_comp(X, np.array([1, 2, 2]), {"tau": 1},
+                     {"type_of_phi": "Geo", "type_of_dist": "Gauss"})
+    assert value == pytest.approx(expected, rel=1e-9)
