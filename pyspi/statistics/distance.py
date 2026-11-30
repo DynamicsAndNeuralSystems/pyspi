@@ -61,6 +61,43 @@ def _auto_sakoe_radius(length):
     return min(radius, length - 1)
 
 
+# Whether the warning that dtaidistance's C library is missing has been given
+# in this process.
+_warned_dtaidistance_python = False
+
+
+def _dtaidistance_use_c(dtw_module):
+    """
+    Whether dtaidistance's C library loaded, warning once per process if not.
+
+    dtaidistance falls back to its pure-Python implementation, with the same
+    values, when its compiled library cannot be loaded. Calling it with
+    ``use_c=False`` then gives those values without dtaidistance's own error
+    message, and the warning says what happened and how to restore the C
+    library.
+    """
+    global _warned_dtaidistance_python
+    if getattr(dtw_module, "dtw_cc", None) is not None:
+        return True
+    if not _warned_dtaidistance_python:
+        warnings.warn(
+            "dtaidistance's compiled C library could not be loaded, so "
+            "DynamicTimeWarping uses dtaidistance's pure-Python "
+            "implementation: the values are the same, but it is much slower. "
+            "On macOS this happens when dtaidistance's wheel cannot find the "
+            "OpenMP runtime (libomp) it was linked against. Installing libomp "
+            "(e.g. 'brew install libomp') and then dtaidistance from source "
+            "('pip install --force-reinstall --no-deps --no-binary "
+            "dtaidistance dtaidistance') restores it; "
+            "'from dtaidistance import dtw; dtw.try_import_c(verbose=True)' "
+            "shows the reason.",
+            RuntimeWarning,
+            stacklevel=3,
+        )
+        _warned_dtaidistance_python = True
+    return False
+
+
 class PairwiseDistance(Undirected, Unsigned):
     """
     Distance between two time series, treated as vectors of length T.
@@ -1068,7 +1105,9 @@ class DynamicTimeWarping(TimeWarping):
     default radius is 1.
 
     The distance is computed with dtaidistance's C backend when it is
-    installed and with tslearn otherwise, with the same band in either. The
+    installed and with tslearn otherwise, with the same band in either. If
+    dtaidistance's C library cannot be loaded, dtaidistance's pure-Python
+    implementation gives the same values more slowly, with a warning. The
     Itakura constraint, which dtaidistance lacks, uses a banded version of
     tslearn's recursion that gives tslearn's value.
 
@@ -1170,7 +1209,7 @@ class DynamicTimeWarping(TimeWarping):
         try:
             from dtaidistance import dtw as _dtw_c
             from dtaidistance.exceptions import CythonException
-            kwargs = {"use_c": True}
+            kwargs = {"use_c": _dtaidistance_use_c(_dtw_c)}
             if window is not None:
                 kwargs["window"] = window
             d = _dtw_c.distance(x, y, **kwargs)
@@ -1224,7 +1263,7 @@ class DynamicTimeWarping(TimeWarping):
         try:
             from dtaidistance import dtw as _dtw_c
 
-            kwargs = {"use_c": True, "compact": False}
+            kwargs = {"use_c": _dtaidistance_use_c(_dtw_c), "compact": False}
             if constraint == "sakoe_chiba":
                 n = min(len(s) for s in series)
                 radius = self._resolve_radius(n)
