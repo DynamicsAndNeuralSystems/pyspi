@@ -1,11 +1,9 @@
-# benchmarked_p95: about the cheapest 95% of the 231 SPIs in `full`, ranked by
+# fastest_99: about the cheapest 99% of the 231 SPIs in `full`, ranked by
 # amortized cost (SPIs that share a cache split its cost) at M = 16, T = 1000
 # on one core, with cache groups kept whole.
-# Current set: 213 SPIs (of the 231 in `full`).
-# Placed by hand (see bench/README.md): softdtw, bary_dtw_corr (cost grows about as T^2
-# or faster) and lccm_E-None_k-5_{skill,tp} (ccm_* covers the method) are below the cutoff
-# but in p99 only; lcss and hsic_biased are in p99 only (lcss_constraint-itakura and hsic
-# track them).
+# Current set: 229 SPIs (of the 231 in `full`).
+# Everything in `full` except bary_softdtw_corr and gpfit_RBF, which cost more than the
+# rest of `full` together.
 #
 .statistics.basic:
   Covariance:
@@ -166,6 +164,16 @@
     - biased: false
     - biased: true
 
+  MultiscaleGraphCorrelation:
+    labels:
+      - undirected
+      - nonlinear
+      - bivariate
+      - contemporaneous
+      - M14
+    dependencies:
+    configs:
+
   HilbertSchmidtIndependenceCriterion:
     labels:
       - undirected
@@ -176,6 +184,29 @@
     dependencies:
     configs:
     - biased: false
+    - biased: true
+
+  HellerHellerGorfine:
+    labels:
+      - undirected
+      - nonlinear
+      - bivariate
+      - contemporaneous
+      - M14
+    dependencies:
+    configs:
+
+  CrossMultiscaleGraphCorrelation:
+    labels:
+      - directed
+      - nonlinear
+      - bivariate
+      - time-dependent
+      - M14
+    dependencies:
+    configs:
+    - max_lag: 1
+    - max_lag: 10
 
   CrossDistanceCorrelation:
     labels:
@@ -230,6 +261,7 @@
       - M10
     dependencies:
     configs:
+    - global_constraint: null
     - global_constraint: itakura
     - global_constraint: sakoe_chiba
 
@@ -242,8 +274,23 @@
       - M10
     dependencies:
     configs:
+    - global_constraint: null
     - global_constraint: itakura
     - global_constraint: sakoe_chiba
+
+  Barycenter:
+    labels:
+      - undirected
+      - nonlinear
+      - signed
+      - bivariate
+      - time-dependent
+    dependencies:
+    configs:
+    - mode: dtw
+      statistic: corr
+      labels:
+      - M09
 
 
 .statistics.causal:
@@ -290,6 +337,8 @@
     dependencies:
     configs:
     - statistic: mean
+    - statistic: max
+    - statistic: mean
       embedding_dimension: 1
     - statistic: max
       embedding_dimension: 1
@@ -298,9 +347,27 @@
     - statistic: max
       embedding_dimension: 10
     - statistic: convergence
+    - statistic: convergence
       embedding_dimension: 1
     - statistic: convergence
       embedding_dimension: 10
+
+  LaggedConvergentCrossMapping:
+    labels:
+      - directed
+      - nonlinear
+      - bivariate
+      - time-dependent
+      - M14
+    dependencies:
+    configs:
+    - statistic: tp
+      max_lag: 5
+      labels:
+      - signed
+      - timing
+    - statistic: skill
+      max_lag: 5
 
   NonlinearInterdependence:
     labels:
@@ -422,6 +489,8 @@
       - M03
     configs:
     - estimator: gaussian
+    - estimator: kraskov
+      prop_k: 4
 
   StochasticInteraction:
     labels:
@@ -481,6 +550,17 @@
       - time-dependent
       - M04
     configs:
+    - estimator: kraskov
+      prop_k: 4
+      auto_embed_method: MAX_CORR_AIS
+      k_search_max: 10
+      tau_search_max: 4
+    - estimator: kraskov
+      prop_k: 4
+      auto_embed_method: MAX_CORR_AIS
+      k_search_max: 10
+      tau_search_max: 4
+      dyn_corr_excl: AUTO
     - estimator: kraskov
       prop_k: 4
       k_history: 2

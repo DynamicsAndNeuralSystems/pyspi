@@ -2,7 +2,7 @@
 """Cut a benchmarked SPI subset config from a bench_compute.py per-cell JSON.
 
 Reads ONE per-cell JSON (``<label>_M<M>_T<T>_n<n>.json``), ranks the SPIs it
-timed by cost, and emits a ``pyspi/configs/benchmarked_p<keep>.yaml`` containing
+timed by cost, and emits a ``pyspi/configs/fastest_<keep>.yaml`` containing
 only the fastest ``--keep`` percent. SPIs of the source config with no timing in
 the JSON are left out. (M, T, n_jobs) are read from the JSON itself, not parsed
 from the filename.
@@ -22,11 +22,11 @@ The shipped 3.0.0 sets are this script's cut of the costs in
 the script does not apply. Re-apply them after a re-cut, and keep each config's
 header note on them (see ``bench/README.md``):
 
-    in benchmarked_p90 and up:  te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1, cds
+    in fastest_90 and up:  te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1, cds
                                 (above the cutoff), anm, hsic (kept although
                                 their cost grows about as T^2)
-    in benchmarked_p95 and up:  softdtw_constraint-itakura
-    in benchmarked_p99 only:    softdtw, bary_dtw_corr, lcss, hsic_biased,
+    in fastest_95 and up:  softdtw_constraint-itakura
+    in fastest_99 only:    softdtw, bary_dtw_corr, lcss, hsic_biased,
                                 lccm_E-None_k-5_skill, lccm_E-None_k-5_tp
 
 Usage:
@@ -61,7 +61,7 @@ def parse_args(argv=None):
     p.add_argument("--mode", choices=["amortized", "raw"], default="amortized",
                    help="Cost model (default: amortized).")
     p.add_argument("-o", "--output", type=Path, default=None,
-                   help="Output config path (default: pyspi/configs/benchmarked_p<keep>.yaml, "
+                   help="Output config path (default: pyspi/configs/fastest_<keep>.yaml, "
                         "suffixed _raw under --mode raw).")
     p.add_argument("--preserve-dropped", action=argparse.BooleanOptionalAction,
                    default=False,
@@ -278,7 +278,7 @@ def main(argv=None) -> int:
     dropped = [i for i in ranked if i not in kept]
 
     output = args.output or (
-        CONFIG_DIR / f"benchmarked_p{args.keep}{'_raw' if args.mode == 'raw' else ''}.yaml")
+        CONFIG_DIR / f"fastest_{args.keep}{'_raw' if args.mode == 'raw' else ''}.yaml")
 
     cost_note = ("amortized cost (SPIs that share a cache split its cost)"
                  if args.mode == "amortized" else "measured cost")

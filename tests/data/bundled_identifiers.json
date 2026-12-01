@@ -1,5 +1,5 @@
 {
- "benchmarked_p80": [
+ "fastest_80": [
   "cov_EmpiricalCovariance",
   "cov_MinCovDet",
   "pcorr_EmpiricalCovariance",
@@ -186,7 +186,7 @@
   "tailasym_q-0-95",
   "tailasym_q-0-9"
  ],
- "benchmarked_p90": [
+ "fastest_90": [
   "cov_EmpiricalCovariance",
   "cov_MinCovDet",
   "pcorr_EmpiricalCovariance",
@@ -395,7 +395,7 @@
   "tailasym_q-0-95",
   "tailasym_q-0-9"
  ],
- "benchmarked_p95": [
+ "fastest_95": [
   "cov_EmpiricalCovariance",
   "cov_MinCovDet",
   "pcorr_EmpiricalCovariance",
@@ -610,7 +610,7 @@
   "tailasym_q-0-95",
   "tailasym_q-0-9"
  ],
- "benchmarked_p99": [
+ "fastest_99": [
   "cov_EmpiricalCovariance",
   "cov_MinCovDet",
   "pcorr_EmpiricalCovariance",

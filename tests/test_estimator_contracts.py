@@ -2047,7 +2047,7 @@ def test_no_p90_spi_depends_on_the_global_rng():
 
     def table(seed):
         calc = Calculator(dataset=Data(data=fixture, dim_order="sp"),
-                          config="benchmarked_p90", verbose=False)
+                          config="fastest_90", verbose=False)
         np.random.seed(seed)
         random.seed(seed)
         with warnings.catch_warnings():

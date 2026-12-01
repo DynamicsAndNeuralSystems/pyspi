@@ -451,7 +451,7 @@ def test_p90_is_identical_for_any_worker_count_repeat_and_resume(tmp_path):
     """One table however the work is divided, bit for bit except the SPIs
     of ``REPEAT_TOLERANCES``.
 
-    ``benchmarked_p90`` on ``kuramoto_M7_T100``: values, missing entries and
+    ``fastest_90`` on ``kuramoto_M7_T100``: values, missing entries and
     the (empty) error record are all compared. The serial runs differ in the
     global NumPy seed; the parallel ones in worker count. The last run resumes
     from every other checkpoint with a different worker count, so cache groups
@@ -467,7 +467,7 @@ def test_p90_is_identical_for_any_worker_count_repeat_and_resume(tmp_path):
     def run(n_jobs, seed, **kwargs):
         np.random.seed(seed)
         calc = Calculator(dataset=Data(data=str(fixture), dim_order="sp"),
-                          config="benchmarked_p90", verbose=False)
+                          config="fastest_90", verbose=False)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             calc.compute(n_jobs=n_jobs, progress=False,

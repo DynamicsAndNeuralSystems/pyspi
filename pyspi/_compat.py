@@ -1,10 +1,10 @@
-"""Deprecation shims for the 2.x keyword arguments and the config ``fast`` (removed in 4.0).
+"""Deprecation shims for the 2.x keyword arguments and renamed configs (removed in 4.0).
 
 2.x spelled the preprocessing flag ``normalise`` and chose SPIs with
 ``subset`` / ``configfile``; 3.0 uses ``zscore`` and a single ``config``.
 Each helper maps the old spelling onto the new one with a
 ``DeprecationWarning`` and refuses a call that mixes both spellings.
-``config="fast"`` loads ``benchmarked_p90``, with a warning.
+A renamed config (`RENAMED_CONFIGS`) loads its new name, with a warning.
 
 ``stacklevel`` is the depth of the warning's target counted from the public
 function that calls the helper: the default of 2 points at the caller of that
@@ -29,22 +29,45 @@ def resolve_zscore(zscore, normalise, stacklevel=2):
     return normalise
 
 
+# The config a Calculator or `pyspi compute` uses when none is given.
+DEFAULT_CONFIG = "fastest_90"
+
+# Old config names that still load, with a warning, until pyspi 4.0. The
+# benchmarked_p* names are the cost-ranked sets of 3.0.0; `fast`, a 2.x name,
+# now loads fastest_90, a different set of SPIs from 3.0.0's `fast`.
+RENAMED_CONFIGS = {
+    "fast": "fastest_90",
+    "benchmarked_p80": "fastest_80",
+    "benchmarked_p90": "fastest_90",
+    "benchmarked_p95": "fastest_95",
+    "benchmarked_p99": "fastest_99",
+}
+
+
+def renamed_config_message(old):
+    """The deprecation message for the old config name ``old``."""
+    new = RENAMED_CONFIGS[old]
+    if old == "fast":
+        return (f"config='fast' is deprecated and will be removed in pyspi 4.0; it now "
+                f"loads {new!r}, a different set of SPIs. Use config={new!r}.")
+    return (f"config={old!r} is deprecated and will be removed in pyspi 4.0; "
+            f"it is now called {new!r}. Use config={new!r}.")
+
+
 def resolve_config_alias(config, stacklevel=2):
-    """Return ``config``, or ``"benchmarked_p90"`` for the deprecated name ``"fast"``."""
-    if str(config) != "fast":
+    """Return ``config``, or its new name if it is a renamed config (`RENAMED_CONFIGS`)."""
+    text = str(config)
+    if text not in RENAMED_CONFIGS:
         return config
-    warnings.warn(
-        "config='fast' is deprecated and will be removed in pyspi 4.0; it now loads "
-        "'benchmarked_p90', a different set of SPIs. Use config='benchmarked_p90'.",
-        DeprecationWarning, stacklevel=stacklevel + 1,
-    )
-    return "benchmarked_p90"
+    warnings.warn(renamed_config_message(text), DeprecationWarning,
+                  stacklevel=stacklevel + 1)
+    return RENAMED_CONFIGS[text]
 
 
 def resolve_config_arg(config, subset, configfile, stacklevel=2):
-    """Return the effective ``config`` (default "full") given legacy ``subset``/``configfile``."""
+    """Return the effective ``config`` (default `DEFAULT_CONFIG`) given legacy ``subset``/``configfile``."""
     if subset is None and configfile is None:
-        return "full" if config is None else resolve_config_alias(config, stacklevel + 1)
+        return DEFAULT_CONFIG if config is None else resolve_config_alias(config, stacklevel + 1)
     if config is not None:
         raise TypeError(
             "Pass either 'config' or the deprecated 'subset'/'configfile', not both."
@@ -61,7 +84,7 @@ def resolve_config_arg(config, subset, configfile, stacklevel=2):
             DeprecationWarning, stacklevel=stacklevel + 1,
         )
         return configfile
-    mapped = {"all": "full", "fast": "benchmarked_p90"}.get(subset, subset)
+    mapped = {"all": "full", **RENAMED_CONFIGS}.get(subset, subset)
     warnings.warn(
         f"'subset' is deprecated and will be removed in pyspi 4.0; use config={mapped!r}.",
         DeprecationWarning, stacklevel=stacklevel + 1,

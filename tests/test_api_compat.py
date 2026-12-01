@@ -22,7 +22,8 @@ def _pyspi_warnings(rec):
     return [(w.category, w.filename) for w in rec if "pyspi 4.0" in str(w.message)]
 
 
-@pytest.mark.parametrize("old,new", [("all", "full"), ("fast", "benchmarked_p90"),
+@pytest.mark.parametrize("old,new", [("all", "full"), ("fast", "fastest_90"),
+                                     ("benchmarked_p90", "fastest_90"),
                                      ("sonnet", "sonnet"), ("fabfour", "fabfour")])
 def test_subset_maps_to_config(old, new):
     with _deprecated("subset") as rec:
@@ -33,17 +34,39 @@ def test_subset_maps_to_config(old, new):
     assert old_calc.run_spec["config"] == new_calc.run_spec["config"] == new
 
 
-def test_config_fast_is_benchmarked_p90():
-    p90 = Calculator(config="benchmarked_p90", verbose=False)
+def test_config_fast_is_fastest_90():
+    p90 = Calculator(config="fastest_90", verbose=False)
     with _deprecated("config='fast'") as rec:
         calc = Calculator(config="fast", verbose=False)
     assert _pyspi_warnings(rec) == [(DeprecationWarning, __file__)]
     assert list(calc.spis) == list(p90.spis)
-    assert calc.run_spec["config"] == "benchmarked_p90"
+    assert calc.run_spec["config"] == "fastest_90"
     with _deprecated("config='fast'") as rec:
-        assert resolve_config("fast") == resolve_config("benchmarked_p90")
+        assert resolve_config("fast") == resolve_config("fastest_90")
     assert _pyspi_warnings(rec) == [(DeprecationWarning, __file__)]
     assert "fast" not in bundled_configs()
+
+
+@pytest.mark.parametrize("n", [80, 90, 95, 99])
+def test_benchmarked_names_load_the_fastest_sets(n):
+    """3.0.0's names for the cost-ranked sets still load them until 4.0."""
+    new = Calculator(config=f"fastest_{n}", verbose=False)
+    with _deprecated(f"config='benchmarked_p{n}'.*now called 'fastest_{n}'") as rec:
+        old = Calculator(config=f"benchmarked_p{n}", verbose=False)
+    assert _pyspi_warnings(rec) == [(DeprecationWarning, __file__)]
+    assert list(old.spis) == list(new.spis)
+    assert old.run_spec["config"] == f"fastest_{n}"
+    assert f"benchmarked_p{n}" not in bundled_configs()
+
+
+def test_default_config_is_fastest_90_and_silent():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        calc = Calculator(verbose=False)
+    fastest = Calculator(config="fastest_90", verbose=False)
+    assert calc.run_spec["config"] == "fastest_90"
+    assert list(calc.spis) == list(fastest.spis)
+    assert len(calc.spis) < len(Calculator(config="full", verbose=False).spis)
 
 
 def test_config_fast_on_frame_warns_once_at_user_code():
@@ -51,7 +74,7 @@ def test_config_fast_on_frame_warns_once_at_user_code():
         frame = CalculatorFrame(datasets=[X], names=["a"], labels=[[]],
                                 config="fast", verbose=False)
     assert _pyspi_warnings(rec) == [(DeprecationWarning, __file__)]
-    assert frame.calculators.iloc[0, 0].run_spec["config"] == "benchmarked_p90"
+    assert frame.calculators.iloc[0, 0].run_spec["config"] == "fastest_90"
 
 
 def test_positional_arguments_after_dataset_raise():

@@ -2,9 +2,18 @@
 
 ## Unreleased
 
-- **The config `fast` is deprecated, and now loads `benchmarked_p90`** (207 SPIs, against 138), with a `DeprecationWarning`; the name will be removed in 4.0, and `pyspi/configs/fast.yaml` is gone.
-  It was redundant: `benchmarked_p90` has 137 of its 138 SPIs (all but `hsic_biased`, which `hsic` tracks), and `benchmarked_p80` has 185 SPIs at about half its cost.
-  At M=16 on one core, `fast` took 48 s at T=1000 and 261 s at T=4000; `benchmarked_p90` takes 77 s and 385 s, and `benchmarked_p80` 26 s and 104 s.
+### Changed
+
+- **The default config is now `fastest_90`, not `full`.**
+  `Calculator(dataset)` and `pyspi compute` without `--config` compute 207 of the 231 SPIs in `full`, at about 5% of its single-core cost at M = 16, T = 1000 (about 1% at T = 4000).
+  The 24 SPIs left out are the costliest, such as `gpfit_RBF` and the soft-DTW barycentres.
+  To compute every SPI, pass `config="full"` (or `--config full`).
+  A results table computed with the default therefore has 207 SPIs instead of 231, and a checkpoint directory of a 3.0 default run belongs to a different config and is not resumed.
+- **The cost-ranked sets are renamed `fastest_80`, `fastest_90`, `fastest_95` and `fastest_99`** (formerly `benchmarked_p80`, `benchmarked_p90`, `benchmarked_p95` and `benchmarked_p99`); their SPIs are unchanged.
+  The old names still load the renamed sets, with a `DeprecationWarning`, until pyspi 4.0.
+- **The config `fast` is deprecated, and now loads `fastest_90`** (207 SPIs, against 138), with a `DeprecationWarning`; the name will be removed in 4.0, and `pyspi/configs/fast.yaml` is gone.
+  It was redundant: `fastest_90` has 137 of its 138 SPIs (all but `hsic_biased`, which `hsic` tracks), and `fastest_80` has 185 SPIs at about half its cost.
+  At M=16 on one core, `fast` took 48 s at T=1000 and 261 s at T=4000; `fastest_90` takes 77 s and 385 s, and `fastest_80` 26 s and 104 s.
   To keep the old set, pass the path of 3.0.0's `fast.yaml` as `config`.
   A checkpoint directory of a 3.0.0 `fast` run belongs to a different config and is not resumed.
 

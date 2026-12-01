@@ -31,13 +31,13 @@
 #     qsub -P myproj -q normal -l walltime=168:00:00 -v M,T,CONFIG bench/run_benchmark.pbs
 #
 #   # a bundled preset, sequentially, in one job:
-#   qsub -v PRESET=parallel,CONFIG=benchmarked_p90 bench/run_benchmark.pbs
+#   qsub -v PRESET=parallel,CONFIG=fastest_90 bench/run_benchmark.pbs
 #
 # Env vars (-v), with defaults:
 #   M, T      comma-separated grid axes; if BOTH set they override PRESET
 #   NJOBS     Calculator.compute(n_jobs=) — keep 1 for config-cutting      [1]
 #   PRESET    bundled grid: headline | scaling | parallel | amortized [amortized]
-#   CONFIG    bundled config name (full/benchmarked_p90/...) or YAML path [full]
+#   CONFIG    bundled config name (full/fastest_90/...) or YAML path [full]
 #   REPEATS   repeats per cell                                             [2]
 #   LABEL     output filename prefix                       [bench_<config-stem>]
 #   PYSPI_DIR repo checkout                                     [$PBS_O_WORKDIR]

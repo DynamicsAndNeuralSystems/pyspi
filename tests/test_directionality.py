@@ -683,7 +683,7 @@ def test_directed_spectral_spis_share_one_task_and_one_factorisation_per_pair(mo
 
     rng = np.random.default_rng(1)
     calc = Calculator(dataset=rng.standard_normal((3, 300)),
-                      config="benchmarked_p90", verbose=False)
+                      config="fastest_90", verbose=False)
     keys = [k for k, s in calc.spis.items()
             if isinstance(s, spectral.NonparametricSpectralBivariate)]
     assert len(keys) == 6 and _parallel.build_tasks(keys, calc.spis) == [keys]

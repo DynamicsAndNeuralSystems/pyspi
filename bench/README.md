@@ -1,7 +1,7 @@
 # pyspi benchmark suite
 
 Reproducible timing for `Calculator.compute()`, and the cost model behind the
-shipped `pyspi/configs/benchmarked_p{80,90,95,99}.yaml` subsets.
+shipped `pyspi/configs/fastest_{80,90,95,99}.yaml` subsets.
 
 ## Install
 
@@ -20,14 +20,14 @@ pyspi itself. Run everything from the repo root so `bench.*` is importable.
 python -m bench.bench_compute --preset scaling --config full
 
 # Parallel speedup curve at M=16, T=800 (n_jobs = 1,2,4,8,16)
-python -m bench.bench_compute --preset parallel --config benchmarked_p90
+python -m bench.bench_compute --preset parallel --config fastest_90
 
 # Custom grid
-python -m bench.bench_compute --m 8,16,32 --t 200,800 --n-jobs 1,4,8 --config benchmarked_p90
+python -m bench.bench_compute --m 8,16,32 --t 200,800 --n-jobs 1,4,8 --config fastest_90
 ```
 
 `--config` takes a bundled config name (`full`, `sonnet`, `fabfour`,
-`benchmarked_p80/p90/p95/p99`) or a path to your own YAML — it is passed
+`fastest_80`, `fastest_90`, `fastest_95`, `fastest_99`) or a path to your own YAML — it is passed
 straight to `pyspi.calculator.resolve_config`, so the two forms behave exactly
 as they do for `Calculator(config=...)`.
 
@@ -68,7 +68,7 @@ The reference campaign's cells are not in the repository, so `cut_config` and
 
 ## Cut a benchmarked config
 
-`cut_config.py` turns a single per-cell JSON into `pyspi/configs/benchmarked_p<N>.yaml`.
+`cut_config.py` turns a single per-cell JSON into `pyspi/configs/fastest_<N>.yaml`.
 
 ```bash
 python -m bench.bench_compute --preset amortized --config full
@@ -82,16 +82,16 @@ Cost model (`--mode`):
   group's total cost evenly: `cost = sum(group walltimes) / group size`. This is
   the true per-variant budget impact — the shared computation is built once.
 - `raw` — each SPI's own measured walltime. Written to
-  `benchmarked_p<N>_raw.yaml` so it never overwrites the shipped amortized cut.
+  `fastest_<N>_raw.yaml` so it never overwrites the shipped amortized cut.
 
-Output goes to `pyspi/configs/benchmarked_p<N>.yaml`.
+Output goes to `pyspi/configs/fastest_<N>.yaml`.
 Dropped SPIs are left out of the YAML and listed with their cost on stderr.
 Pass `--preserve-dropped` to keep them as commented-out blocks instead.
 SPIs of the source config that the JSON did not time are left out.
 
 **The shipped cuts (3.0.0) carry hand edits.**
 They rank all 231 SPIs of `full` by amortized cost on one core of a Xeon 8274 at M=16, T=1000 on white noise, taking the fastest of the seeds, with cache groups kept whole.
-Each set `benchmarked_p<N>` is then cut at round(N/100 × 231) SPIs (185, 208, 219 and 229), cache groups completed as `cut_config` does, and the hand placements below are applied.
+Each set `fastest_<N>` is then cut at round(N/100 × 231) SPIs (185, 208, 219 and 229), cache groups completed as `cut_config` does, and the hand placements below are applied.
 The timing cells are not in the repository; `bench/results/analysis/tiers_3_0.csv` lists each SPI's set, rank, costs at T=1000 and T=4000, and the reason for any hand placement.
 A p90 or p95 SPI whose cost grows from T=1000 to T=4000 by 12x or more (about T^1.8) moves to the next set: `softdtw_constraint-itakura` to p95, and `softdtw` and `bary_dtw_corr` to p99.
 `anm` (15x) and `hsic` (24x) stay in p90, since no other SPI tracks them closely (`dcorr`, the nearest to `hsic`, departs from it on many processes with nonlinear coupling).
@@ -99,7 +99,7 @@ An SPI that a cheaper SPI tracks (Spearman |rho| of the off-diagonal entries >= 
 `lccm_E-None_k-5_{skill,tp}` are in p99 only, since `ccm_*` covers the method.
 `cds` and `te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1` are in p90 for coverage, although they cost more than its cutoff.
 In all, 11 SPIs are placed by hand: `te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1`, `cds`, `anm` and `hsic` in p90 and up; `softdtw_constraint-itakura` in p95 and up; `softdtw`, `bary_dtw_corr`, `lcss`, `hsic_biased` and `lccm_E-None_k-5_{skill,tp}` in p99 only.
-`cut_config` does not apply them: fed the T=1000 costs of `tiers_3_0.csv` as a per-cell JSON, it writes `benchmarked_p80` as shipped and the other three without these placements and without the header notes on them, so re-apply both by hand after a re-cut.
+`cut_config` does not apply them: fed the T=1000 costs of `tiers_3_0.csv` as a per-cell JSON, it writes `fastest_80` as shipped and the other three without these placements and without the header notes on them, so re-apply both by hand after a re-cut.
 A new SPI goes into the set its cost on the same protocol places it in.
 
 ## Analyse
@@ -151,7 +151,7 @@ M=64 T=3200 CONFIG=full \
        -m bea -M you@example.org -v M,T,CONFIG bench/run_benchmark.pbs
 
 # a bundled preset, walked sequentially in one job:
-qsub -v PRESET=parallel,CONFIG=benchmarked_p90 bench/run_benchmark.pbs
+qsub -v PRESET=parallel,CONFIG=fastest_90 bench/run_benchmark.pbs
 ```
 
 `qsub -v` splits on commas, so comma-valued vars (`M`, `T`) must be exported in

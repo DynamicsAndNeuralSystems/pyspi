@@ -2,14 +2,14 @@
 
     python -m pyspi compute \
         --data ts.npy \
-        --config benchmarked_p90 \
+        --config fastest_90 \
         --output table.npz \
         --n-jobs 4 \
         --checkpoint-dir results/
 
 The data file holds one row per process; pass ``--dim-order sp`` for one
-column per process. If ``--config`` is omitted, the bundled ``full`` config
-is used. If ``--output`` is omitted, the result table is written next to the
+column per process. If ``--config`` is omitted, the bundled ``fastest_90``
+config is used (pass ``--config full`` for every SPI). If ``--output`` is omitted, the result table is written next to the
 data file as ``<data-stem>.spi.npz``. The format follows the extension:
 ``.npz`` (round-trips via ``pyspi.load_table``) or ``.csv`` (human-readable,
 one-way).
@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 from . import _parallel
+from ._compat import DEFAULT_CONFIG, RENAMED_CONFIGS
 from .calculator import Calculator, bundled_configs
 
 _OUTPUT_SUFFIXES = (".npz", ".csv")
@@ -51,8 +52,9 @@ def main(argv=None) -> int:
                     help="Layout of the data: ps = one row per process, sp = one "
                          "column per process. If omitted, ps is read and a warning "
                          "is given when that makes more processes than observations.")
-    cp.add_argument("--config", default="full",
-                    help="Bundled config name or path to your own YAML (default: full). "
+    cp.add_argument("--config", default=DEFAULT_CONFIG,
+                    help="Bundled config name or path to your own YAML (default: "
+                         f"{DEFAULT_CONFIG}; full for every SPI). "
                          "Bundled: " + ", ".join(bundled_configs()) + ".")
     cp.add_argument("--output", type=Path, default=None,
                     help="Where to write results; format follows the extension "
@@ -105,11 +107,13 @@ def main(argv=None) -> int:
         raise SystemExit(f"Data must be 2D (processes x observations, or observations x "
                          f"processes with --dim-order sp); got shape {arr.shape}")
 
-    if args.config == "fast":
+    if args.config in RENAMED_CONFIGS:
         # Python hides a DeprecationWarning from the `pyspi` console script.
-        print("warning: --config fast is deprecated and now loads benchmarked_p90; "
+        new = RENAMED_CONFIGS[args.config]
+        what = "now loads" if args.config == "fast" else "is now called"
+        print(f"warning: --config {args.config} is deprecated and {what} {new}; "
               "it will be removed in pyspi 4.0", file=sys.stderr)
-        args.config = "benchmarked_p90"
+        args.config = new
 
     try:
         calc = Calculator(
