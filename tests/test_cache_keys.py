@@ -116,7 +116,7 @@ def test_cache_sharing_never_changes_a_value():
                            "data", "fixtures", "var1_M3_T100.npy")
 
     np.random.seed(42)
-    shared = Calculator(dataset=Data(data=fixture, dim_order="sp"))
+    shared = Calculator(dataset=Data(data=fixture, dim_order="sp"), config="full")
     shared.compute()
 
     spis = load_spis_from_yaml(resolve_config("full"), quiet=True)
