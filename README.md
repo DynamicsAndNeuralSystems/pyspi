@@ -111,7 +111,7 @@ Self-pairs are dropped unless `include_self=True`.
 Or from the command line, writing a results table next to your data:
 
 ```bash
-python -m pyspi compute --data ts.npy --config fast --n-jobs 4 --output results.npz
+python -m pyspi compute --data ts.npy --config benchmarked_p90 --n-jobs 4 --output results.npz
 ```
 
 Try it on a bundled example dataset:
@@ -143,13 +143,14 @@ name or a path to your own YAML:
 | `config=` | SPIs | Use when |
 |:----------|-----:|:---------|
 | `"full"` (default) | 231 | You want everything and can afford it. |
-| `"fast"` | 138 | General use; drops the slowest SPIs. |
 | `"benchmarked_p99"` | 229 | Everything except `bary_softdtw_corr` and `gpfit_RBF`, which cost more than the other 229 together. |
 | `"benchmarked_p95"` | 213 | p90 plus costlier settings of its methods (`ccm_E-10`, `dcorrx_maxlag-10`, `cce_kozachenko`, Itakura soft-DTW). |
 | `"benchmarked_p90"` | 207 | Large batches. |
 | `"benchmarked_p80"` | 185 | Cost-constrained sweeps. |
 | `"sonnet"` | 14 | One representative SPI per module (M01-M14); M07 has no bundled SPI, so M14 has two. |
 | `"fabfour"` | 4 | Smoke tests and quick sanity checks. |
+
+`"fast"` is a deprecated name for `"benchmarked_p90"`, removed in 4.0.
 
 Each `benchmarked_p<N>` set holds about the cheapest *N*% of the 231 SPIs in `full`, ranked by amortized cost (SPIs that share a cache split its cost) on one core at *M* = 16, *T* = 1000, with cache groups kept whole.
 A few SPIs are placed by hand, and each config's header lists them.
@@ -220,7 +221,7 @@ Without it, or for a script piped to `python -`, pyspi raises a `RuntimeError` s
 
 ```python
 if __name__ == "__main__":
-    calc = Calculator(dataset=X, config="fast")
+    calc = Calculator(dataset=X, config="benchmarked_p90")
     calc.compute(n_jobs=4)
     calc.save("results.npz")
 ```

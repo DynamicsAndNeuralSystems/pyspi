@@ -307,7 +307,7 @@ def test_calculator_round_trip(tmp_path):
         np.testing.assert_allclose(got, ref, rtol=0, atol=1e-12, equal_nan=True)
 
 
-def test_full_and_fast_configs_construct_nli_entries():
+def test_full_config_constructs_nli_entries():
     spis = Calculator(config="full").spis
     for ident, (stat, m) in BUNDLED.items():
         assert ident in spis
@@ -317,4 +317,3 @@ def test_full_and_fast_configs_construct_nli_entries():
             (stat, m, 1, 5, m)
         assert {"directed", "time-dependent"} <= set(spi.labels)
         assert "signed" not in spi.labels
-    assert "nli_L_m-5_tau-1_k-5" in Calculator(config="fast").spis

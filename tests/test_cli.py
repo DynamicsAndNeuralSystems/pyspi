@@ -137,3 +137,17 @@ def test_quiet_hides_the_progress_bar(data_file, tmp_path, capsys, quiet):
                      "--output", str(tmp_path / "out.npz"), *flags]) == 0
     err = capsys.readouterr().err
     assert ("Processing [" in err) is not quiet
+
+
+def test_config_fast_says_it_loads_benchmarked_p90(monkeypatch, data_file, capsys):
+    seen = {}
+
+    def spy(**kwargs):
+        seen.update(kwargs)
+        raise ValueError("stop before computing")
+
+    monkeypatch.setattr(cli, "Calculator", spy)
+    with pytest.raises(SystemExit, match="stop before computing"):
+        cli.main(["compute", "--data", str(data_file), "--config", "fast"])
+    assert seen["config"] == "benchmarked_p90"
+    assert "--config fast is deprecated and now loads benchmarked_p90" in capsys.readouterr().err

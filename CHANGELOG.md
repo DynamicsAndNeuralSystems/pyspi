@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **The config `fast` is deprecated, and now loads `benchmarked_p90`** (207 SPIs, against 138), with a `DeprecationWarning`; the name will be removed in 4.0, and `pyspi/configs/fast.yaml` is gone.
+  It was redundant: `benchmarked_p90` has 137 of its 138 SPIs (all but `hsic_biased`, which `hsic` tracks), and `benchmarked_p80` has 185 SPIs at about half its cost.
+  At M=16 on one core, `fast` took 48 s at T=1000 and 261 s at T=4000; `benchmarked_p90` takes 77 s and 385 s, and `benchmarked_p80` 26 s and 104 s.
+  To keep the old set, pass the path of 3.0.0's `fast.yaml` as `config`.
+  A checkpoint directory of a 3.0.0 `fast` run belongs to a different config and is not resumed.
+
 ## 3.0.1 (2026-11-30)
 
 A patch release.

@@ -105,6 +105,12 @@ def main(argv=None) -> int:
         raise SystemExit(f"Data must be 2D (processes x observations, or observations x "
                          f"processes with --dim-order sp); got shape {arr.shape}")
 
+    if args.config == "fast":
+        # Python hides a DeprecationWarning from the `pyspi` console script.
+        print("warning: --config fast is deprecated and now loads benchmarked_p90; "
+              "it will be removed in pyspi 4.0", file=sys.stderr)
+        args.config = "benchmarked_p90"
+
     try:
         calc = Calculator(
             dataset=arr,

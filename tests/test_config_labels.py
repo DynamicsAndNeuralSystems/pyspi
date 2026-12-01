@@ -100,7 +100,7 @@ def labels_by_config():
 
 
 def test_all_bundled_configs_are_checked(labels_by_config):
-    assert len(labels_by_config) == 8
+    assert len(labels_by_config) == 7
 
 
 def test_same_spi_has_same_labels_in_every_config(labels_by_config):

@@ -6,7 +6,8 @@ import numpy as np
 import pytest
 
 from pyspi import Calculator
-from pyspi.calculator import CalculatorFrame, CONFIG_DIR
+from pyspi.calculator import (CalculatorFrame, CONFIG_DIR, bundled_configs,
+                              resolve_config)
 from pyspi.data import Data
 
 X = np.random.default_rng(0).standard_normal((3, 60))
@@ -16,14 +17,41 @@ def _deprecated(match):
     return pytest.warns(DeprecationWarning, match=match)
 
 
-@pytest.mark.parametrize("old,new", [("all", "full"), ("fast", "fast"),
+def _pyspi_warnings(rec):
+    """Category and file of the recorded warnings about pyspi's own deprecations."""
+    return [(w.category, w.filename) for w in rec if "pyspi 4.0" in str(w.message)]
+
+
+@pytest.mark.parametrize("old,new", [("all", "full"), ("fast", "benchmarked_p90"),
                                      ("sonnet", "sonnet"), ("fabfour", "fabfour")])
 def test_subset_maps_to_config(old, new):
-    with _deprecated("subset"):
+    with _deprecated("subset") as rec:
         old_calc = Calculator(subset=old, verbose=False)
+    assert _pyspi_warnings(rec) == [(DeprecationWarning, __file__)]
     new_calc = Calculator(config=new, verbose=False)
     assert list(old_calc.spis) == list(new_calc.spis)
     assert old_calc.run_spec["config"] == new_calc.run_spec["config"] == new
+
+
+def test_config_fast_is_benchmarked_p90():
+    p90 = Calculator(config="benchmarked_p90", verbose=False)
+    with _deprecated("config='fast'") as rec:
+        calc = Calculator(config="fast", verbose=False)
+    assert _pyspi_warnings(rec) == [(DeprecationWarning, __file__)]
+    assert list(calc.spis) == list(p90.spis)
+    assert calc.run_spec["config"] == "benchmarked_p90"
+    with _deprecated("config='fast'") as rec:
+        assert resolve_config("fast") == resolve_config("benchmarked_p90")
+    assert _pyspi_warnings(rec) == [(DeprecationWarning, __file__)]
+    assert "fast" not in bundled_configs()
+
+
+def test_config_fast_on_frame_warns_once_at_user_code():
+    with _deprecated("config='fast'") as rec:
+        frame = CalculatorFrame(datasets=[X], names=["a"], labels=[[]],
+                                config="fast", verbose=False)
+    assert _pyspi_warnings(rec) == [(DeprecationWarning, __file__)]
+    assert frame.calculators.iloc[0, 0].run_spec["config"] == "benchmarked_p90"
 
 
 def test_positional_arguments_after_dataset_raise():
