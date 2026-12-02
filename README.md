@@ -17,6 +17,12 @@
     <a href="https://pepy.tech/projects/pyspi"><img src="https://static.pepy.tech/personalized-badge/pyspi?period=total&units=INTERNATIONAL_SYSTEM&left_color=GREY&right_color=BLUE&left_text=downloads" alt="pyspi downloads" height="20"/></a>
 </p>
 
+<p align="center">
+  <a href="https://time-series-features.gitbook.io/pyspi/">Documentation</a> &nbsp;·&nbsp;
+  <a href="https://github.com/DynamicsAndNeuralSystems/pyspi/blob/main/demos/pyspi_tutorial.ipynb">Tutorial</a> &nbsp;·&nbsp;
+  <a href="https://doi.org/10.1038/s43588-023-00519-x">Paper</a> (<a href="https://rdcu.be/dn3JB">free to read</a>, <a href="https://arxiv.org/abs/2201.11941">arXiv preprint</a>)
+</p>
+
 _pyspi_ is a comprehensive python library for computing statistics of pairwise interactions (SPIs) from multivariate time-series (MTS) data.
 The toolbox provides easy access to hundreds of methods for evaluating the relationship between pairs of time series, from simple statistics (like correlation) to advanced multi-step algorithms (like Granger causality).
 The code is licensed under the [GNU General Public License](https://www.gnu.org/licenses/gpl-3.0), version 3 or any later version (GPL-3.0-or-later).
