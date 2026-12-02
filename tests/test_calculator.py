@@ -63,7 +63,7 @@ def test_whether_calculator_computes():
 
 @pytest.mark.parametrize("config", [
     'fabfour',
-    'fast',
+    'fastest_90',
     'sonnet'
 ])
 def test_whether_calculator_instantiates_with_bundled_configs(config):
@@ -190,8 +190,8 @@ def test_data_object_process_and_observations(shape, n_procs_expected, n_obs_exp
     assert calc.dataset.n_processes == n_procs_expected, f"Number of processes returned by Calculator ({calc.dataset.n_processes}) does not match exepected: {n_procs_expected}"
 
 EXPECTED_CONFIGS = [
-    "full", "fast", "sonnet", "fabfour",
-    "benchmarked_p80", "benchmarked_p90", "benchmarked_p95", "benchmarked_p99",
+    "full", "sonnet", "fabfour",
+    "fastest_80", "fastest_90", "fastest_95", "fastest_99",
 ]
 
 @pytest.mark.parametrize("name", EXPECTED_CONFIGS)
@@ -213,7 +213,7 @@ def test_bundled_config_is_a_subset_of_full(name, full_spis):
     extra = set(Calculator(config=name).spis) - full_spis
     assert not extra, f"'{name}' has SPIs that are not in 'full': {sorted(extra)}"
 
-@pytest.mark.parametrize("name", [c for c in EXPECTED_CONFIGS if c.startswith("benchmarked_p")])
+@pytest.mark.parametrize("name", [c for c in EXPECTED_CONFIGS if c.startswith("fastest_")])
 def test_benchmarked_config_header_states_its_spi_count(name):
     """The header's `# Current set: N SPIs` line matches the SPIs the config builds."""
     with open(resolve_config(name)) as f:
@@ -224,7 +224,7 @@ def test_benchmarked_config_header_states_its_spi_count(name):
     n_spis = Calculator(config=name).n_spis
     assert stated[0] == n_spis, f"'{name}' header says {stated[0]} SPIs; the config builds {n_spis}."
 
-BENCHMARKED = ["benchmarked_p80", "benchmarked_p90", "benchmarked_p95", "benchmarked_p99"]
+BENCHMARKED = ["fastest_80", "fastest_90", "fastest_95", "fastest_99"]
 
 def _config_blocks(name):
     """{(module, class): (class entry without its configs, list of its config variants)}."""
@@ -236,7 +236,7 @@ def _config_blocks(name):
     return blocks
 
 def test_benchmarked_sets_are_nested():
-    """benchmarked_p80 within p90 within p95 within p99 within full."""
+    """fastest_80 within p90 within p95 within p99 within full."""
     chain = BENCHMARKED + ["full"]
     spis = {name: set(load_spis_from_yaml(resolve_config(name), quiet=True)) for name in chain}
     for smaller, larger in zip(chain, chain[1:]):
@@ -298,7 +298,7 @@ def test_config_bare_class_entry_uses_defaults(tmp_path):
     ("full", 2, 100),
     ("full", 5, 100),
     ("fabfour", 8, 100),
-    ("fast", 10, 100),
+    ("fastest_90", 10, 100),
     ("sonnet", 3, 100)
 ])
 def test_whether_table_shape_correct_before_compute(config, procs, obs):

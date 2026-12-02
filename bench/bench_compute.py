@@ -10,7 +10,7 @@ versions + fingerprint, platform) lives in every cell file. ``--resume``
 skips cells whose JSON already exists with ``repeats >= --repeats``.
 
 Usage:
-    python -m bench.bench_compute --m 8,16 --t 200,800 --n-jobs 1,4 --config fast
+    python -m bench.bench_compute --m 8,16 --t 200,800 --n-jobs 1,4 --config fastest_90
     python -m bench.bench_compute --preset amortized --config full
     python -m bench.bench_compute --preset parallel --array-index $PBS_ARRAY_INDEX
 

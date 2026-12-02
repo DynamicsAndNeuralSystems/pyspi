@@ -18,7 +18,8 @@ from tqdm import tqdm
 import yaml
 
 from . import _parallel
-from ._compat import resolve_config_arg, resolve_zscore, translate_calculator_kwargs
+from ._compat import (resolve_config_alias, resolve_config_arg, resolve_zscore,
+                      translate_calculator_kwargs)
 from ._logging import configure as _configure_logging, get_logger
 from .base import DIRECTEDNESS_TRAITS, ONE_VALUE_PER_PAIR, VALUE_KINDS
 from .data import Data
@@ -171,10 +172,9 @@ def resolve_config(config):
     Parameters
     ----------
     config : str or path-like
-        The name of a bundled config (``"full"``, ``"fast"``,
-        ``"benchmarked_p90"``, ...) or the path of a YAML file. A value with a
-        directory component or a ``.yaml`` or ``.yml`` suffix is a path;
-        anything else is looked up in :data:`CONFIG_DIR`.
+        The name of a bundled config (``"full"``, ``"fastest_90"``, ...)
+        or the path of a YAML file. A value with a directory component or a
+        ``.yaml`` or ``.yml`` suffix is a path; anything else is looked up in :data:`CONFIG_DIR`.
 
     Returns
     -------
@@ -182,7 +182,7 @@ def resolve_config(config):
         Path of the config file. A missing file raises ``FileNotFoundError``
         and an unknown name ``ValueError``.
     """
-    text = str(config)
+    text = str(resolve_config_alias(config))
     looks_like_path = (
         os.sep in text
         or (os.altsep is not None and os.altsep in text)
@@ -866,18 +866,25 @@ class Calculator:
         Default: None.
     config : str or path-like or None, optional
         Which SPIs to compute: the name of a bundled config or the path of a
-        YAML file. Default: None, which means ``"full"``. The bundled configs
-        are:
+        YAML file. Default: None, which means ``"fastest_90"``. The bundled
+        configs are:
 
+        - ``"fastest_90"``: about the fastest 90% of the SPIs in ``full``
+          (207 of 231), at about 5% of its cost on one core at
+          ``M = 16, T = 1000`` and less for longer series.
+        - ``"fastest_80"``, ``"fastest_95"``, ``"fastest_99"``: about the
+          fastest 80, 95 or 99% of ``full`` by measured compute cost. Each
+          ``fastest_*`` set has a few SPIs placed by hand, listed in its config.
         - ``"full"``: every SPI.
-        - ``"fast"``: all but the slowest SPIs.
         - ``"sonnet"``: 14 representative SPIs, one from each module
           (M01-M14) except M07, which has no bundled SPI, and two from M14.
         - ``"fabfour"``: 4 SPIs: covariance, Spearman's correlation, directed
           information and power-envelope correlation.
-        - ``"benchmarked_p80"``, ``"_p90"``, ``"_p95"``, ``"_p99"``: about
-          the cheapest 80, 90, 95 or 99% of ``full`` by measured compute
-          cost, with a few SPIs placed by hand (listed in each config).
+
+        The names ``"benchmarked_p80"``, ``"benchmarked_p90"``,
+        ``"benchmarked_p95"`` and ``"benchmarked_p99"`` still load the
+        ``fastest_*`` sets, and ``"fast"`` loads ``"fastest_90"``, each with a
+        ``DeprecationWarning``, until pyspi 4.0.
     detrend : bool, optional
         Remove the least-squares line from each process. Default: False.
     zscore : bool or None, optional
@@ -906,7 +913,7 @@ class Calculator:
     --------
     >>> import numpy as np
     >>> from pyspi import Calculator
-    >>> calc = Calculator(dataset=np.random.randn(5, 500), config="fast")
+    >>> calc = Calculator(dataset=np.random.randn(5, 500), config="fastest_90")
     >>> calc.compute()
     >>> calc.table  # one 5 x 5 block of columns per SPI
     """

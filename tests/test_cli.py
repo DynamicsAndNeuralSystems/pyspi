@@ -137,3 +137,42 @@ def test_quiet_hides_the_progress_bar(data_file, tmp_path, capsys, quiet):
                      "--output", str(tmp_path / "out.npz"), *flags]) == 0
     err = capsys.readouterr().err
     assert ("Processing [" in err) is not quiet
+
+
+def _config_seen_by_calculator(monkeypatch, data_file, *flags):
+    """The ``config`` that ``pyspi compute`` passes to Calculator."""
+    seen = {}
+
+    def spy(**kwargs):
+        seen.update(kwargs)
+        raise ValueError("stop before computing")
+
+    monkeypatch.setattr(cli, "Calculator", spy)
+    with pytest.raises(SystemExit, match="stop before computing"):
+        cli.main(["compute", "--data", str(data_file), *flags])
+    return seen["config"]
+
+
+def test_default_config_is_fastest_90(monkeypatch, data_file):
+    assert _config_seen_by_calculator(monkeypatch, data_file) == "fastest_90"
+
+
+def test_config_benchmarked_name_says_it_is_now_called(monkeypatch, data_file, capsys):
+    config = _config_seen_by_calculator(monkeypatch, data_file, "--config", "benchmarked_p80")
+    assert config == "fastest_80"
+    assert ("--config benchmarked_p80 is deprecated and is now called fastest_80"
+            in capsys.readouterr().err)
+
+
+def test_config_fast_says_it_loads_fastest_90(monkeypatch, data_file, capsys):
+    seen = {}
+
+    def spy(**kwargs):
+        seen.update(kwargs)
+        raise ValueError("stop before computing")
+
+    monkeypatch.setattr(cli, "Calculator", spy)
+    with pytest.raises(SystemExit, match="stop before computing"):
+        cli.main(["compute", "--data", str(data_file), "--config", "fast"])
+    assert seen["config"] == "fastest_90"
+    assert "--config fast is deprecated and now loads fastest_90" in capsys.readouterr().err

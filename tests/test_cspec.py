@@ -31,7 +31,6 @@ BANDS = {"fmin-0_fmax-0-5": dict(), "fmin-0_fmax-0-25": dict(fmin=0, fmax=0.25),
          "fmin-0-25_fmax-0-5": dict(fmin=0.25, fmax=0.5)}
 BUNDLED = {f"{STEMS[m]}_p-bic_mean_{band}": (CLASSES[m], dict(order="bic", **kw))
            for m in CLASSES for band, kw in BANDS.items()}
-FAST = {"cpdc_p-bic_mean_fmin-0_fmax-0-5", "pcohmag_p-bic_mean_fmin-0_fmax-0-5"}
 
 
 def _simulate(coefs, T, seed, burn=500):
@@ -468,5 +467,3 @@ def test_bundled_configs_construct():
     for ident, (cls, _) in BUNDLED.items():
         assert type(full[ident]) is cls
         assert "multivariate" in full[ident].labels
-    fast = Calculator(config="fast").spis
-    assert {k for k in fast if k.split("_")[0] in STEMS.values()} == FAST

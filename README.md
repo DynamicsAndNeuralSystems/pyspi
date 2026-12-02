@@ -81,7 +81,7 @@ from pyspi.calculator import Calculator
 
 dataset = np.random.randn(5, 500)      # 5 processes, 500 observations
 calc = Calculator(dataset=dataset)     # z-scores each process by default
-calc.compute()                         # compute every SPI
+calc.compute()                         # compute the default set, fastest_90 (207 SPIs)
 
 calc.table                             # rows = processes, columns = (SPI, process)
 calc.table["cov_EmpiricalCovariance"]  # one SPI's 5x5 matrix
@@ -116,7 +116,7 @@ Self-pairs are dropped unless `include_self=True`.
 Or from the command line, writing a results table next to your data:
 
 ```bash
-python -m pyspi compute --data ts.npy --config fast --n-jobs 4 --output results.npz
+python -m pyspi compute --data ts.npy --config fastest_90 --n-jobs 4 --output results.npz
 ```
 
 Try it on a bundled example dataset:
@@ -145,22 +145,24 @@ Computing all 231 SPIs is expensive, and cost grows steeply in both the number
 of processes *M* and the series length *T*. `config=` takes either a bundled
 name or a path to your own YAML:
 
-| `config=` | SPIs | Use when |
-|:----------|-----:|:---------|
-| `"full"` (default) | 231 | You want everything and can afford it. |
-| `"fast"` | 138 | General use; drops the slowest SPIs. |
-| `"benchmarked_p99"` | 229 | Everything except `bary_softdtw_corr` and `gpfit_RBF`, which cost more than the other 229 together. |
-| `"benchmarked_p95"` | 213 | p90 plus costlier settings of its methods (`ccm_E-10`, `dcorrx_maxlag-10`, `cce_kozachenko`, Itakura soft-DTW). |
-| `"benchmarked_p90"` | 207 | Large batches. |
-| `"benchmarked_p80"` | 185 | Cost-constrained sweeps. |
-| `"sonnet"` | 14 | One representative SPI per module (M01-M14); M07 has no bundled SPI, so M14 has two. |
-| `"fabfour"` | 4 | Smoke tests and quick sanity checks. |
+| `config=` | SPIs | Cost vs `full` | Use when |
+|:----------|-----:|-----:|:---------|
+| `"fastest_90"` (default) | 207 | ~5% | General use: nearly every SPI, at a fraction of the cost. |
+| `"fastest_80"` | 185 | ~2% | Cost-constrained sweeps. |
+| `"fastest_95"` | 213 | ~8% | `fastest_90` plus costlier settings of its methods (`ccm_E-10`, `dcorrx_maxlag-10`, `cce_kozachenko`, Itakura soft-DTW). |
+| `"fastest_99"` | 229 | ~45% | Everything except `bary_softdtw_corr` and `gpfit_RBF`, which cost more than the other 229 together. |
+| `"full"` | 231 | 100% | You want every SPI and can afford it. |
+| `"sonnet"` | 14 | ~4% | One representative SPI per module (M01-M14); M07 has no bundled SPI, so M14 has two. |
+| `"fabfour"` | 4 | <0.1% | Smoke tests and quick sanity checks. |
 
-Each `benchmarked_p<N>` set holds about the cheapest *N*% of the 231 SPIs in `full`, ranked by amortized cost (SPIs that share a cache split its cost) on one core at *M* = 16, *T* = 1000, with cache groups kept whole.
+Cost vs `full` is the summed single-core time of each set's SPIs at *M* = 16, *T* = 1000; for longer series the `fastest_*` sets save more (at *T* = 4000, `fastest_90` costs about 1% of `full`).
+3.0.0's names for these sets, `benchmarked_p80`, `benchmarked_p90`, `benchmarked_p95` and `benchmarked_p99`, still work until 4.0 with a deprecation warning, and so does `"fast"`, which loads `"fastest_90"`.
+
+Each `fastest_<N>` set holds about the fastest *N*% of the 231 SPIs in `full`, ranked by amortized cost (SPIs that share a cache split its cost) on one core at *M* = 16, *T* = 1000, with cache groups kept whole.
 A few SPIs are placed by hand, and each config's header lists them.
-An SPI that the ranking puts in `benchmarked_p90` or `benchmarked_p95` (but not `benchmarked_p80`) and whose cost grows about as *T*² or faster moves to the next larger set, except `anm` and `hsic`, which stay in `benchmarked_p90` since no other SPI tracks them closely.
-The rule does not reach `benchmarked_p80`, which keeps `dtw`, `dtw_constraint-itakura` and `lcss_constraint-itakura` although their cost grows as fast.
-An SPI that a cheaper SPI tracks closely goes to `benchmarked_p99`, and `cds` and `te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1` are in `benchmarked_p90` for coverage although they cost more than its cutoff.
+An SPI that the ranking puts in `fastest_90` or `fastest_95` (but not `fastest_80`) and whose cost grows about as *T*² or faster moves to the next larger set, except `anm` and `hsic`, which stay in `fastest_90` since no other SPI tracks them closely.
+The rule does not reach `fastest_80`, which keeps `dtw`, `dtw_constraint-itakura` and `lcss_constraint-itakura` although their cost grows as fast.
+An SPI that a cheaper SPI tracks closely goes to `fastest_99`, and `cds` and `te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1` are in `fastest_90` for coverage although they cost more than its cutoff.
 See [`bench/README.md`](https://github.com/DynamicsAndNeuralSystems/pyspi/blob/main/bench/README.md) for the benchmark's methodology, and [`bench/results/analysis/report.md`](https://github.com/DynamicsAndNeuralSystems/pyspi/blob/main/bench/results/analysis/report.md) for how cost scales across a grid of *M* ∈ {4..64} and *T* ∈ {200..3200}.
 
 To build your own subset by keyword:
@@ -208,7 +210,7 @@ of a large dataset across workers.
 #PBS -J 0-499
 #PBS -l ncpus=1,mem=8GB
 python -m pyspi compute --data "datasets/${PBS_ARRAY_INDEX}.npy" \
-    --config benchmarked_p90 --checkpoint-dir "results/${PBS_ARRAY_INDEX}/"
+    --config fastest_90 --checkpoint-dir "results/${PBS_ARRAY_INDEX}/"
 ```
 
 `--checkpoint-dir` writes each SPI to `<dir>/<identifier>.npy` as it finishes and
@@ -225,7 +227,7 @@ Without it, or for a script piped to `python -`, pyspi raises a `RuntimeError` s
 
 ```python
 if __name__ == "__main__":
-    calc = Calculator(dataset=X, config="fast")
+    calc = Calculator(dataset=X, config="fastest_90")
     calc.compute(n_jobs=4)
     calc.save("results.npz")
 ```

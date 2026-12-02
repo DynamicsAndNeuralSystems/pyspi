@@ -1,13 +1,11 @@
-# benchmarked_p90: about the cheapest 90% of the 231 SPIs in `full`, ranked by
+# fastest_95: about the cheapest 95% of the 231 SPIs in `full`, ranked by
 # amortized cost (SPIs that share a cache split its cost) at M = 16, T = 1000
 # on one core, with cache groups kept whole.
-# Current set: 207 SPIs (of the 231 in `full`).
-# Placed by hand (see bench/README.md):
-#   in, above the cutoff: te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1 and cds (coverage; cost
-#     grows slowly with T).
-#   out, below the cutoff: softdtw_constraint-itakura (p95; cost grows about as T^2 or
-#     faster); lcss and hsic_biased (p99; lcss_constraint-itakura and hsic track them).
-#   kept although their cost grows about as T^2: anm and hsic (no other SPI tracks them closely).
+# Current set: 213 SPIs (of the 231 in `full`).
+# Placed by hand (see bench/README.md): softdtw, bary_dtw_corr (cost grows about as T^2
+# or faster) and lccm_E-None_k-5_{skill,tp} (ccm_* covers the method) are below the cutoff
+# but in fastest_99 only; lcss and hsic_biased are in fastest_99 only (lcss_constraint-itakura and hsic
+# track them).
 #
 .statistics.basic:
   Covariance:
@@ -189,6 +187,7 @@
     dependencies:
     configs:
     - max_lag: 1
+    - max_lag: 10
 
   DynamicTimeWarping:
     labels:
@@ -231,6 +230,7 @@
       - M10
     dependencies:
     configs:
+    - global_constraint: itakura
     - global_constraint: sakoe_chiba
 
   LongestCommonSubsequence:
@@ -293,8 +293,14 @@
       embedding_dimension: 1
     - statistic: max
       embedding_dimension: 1
+    - statistic: mean
+      embedding_dimension: 10
+    - statistic: max
+      embedding_dimension: 10
     - statistic: convergence
       embedding_dimension: 1
+    - statistic: convergence
+      embedding_dimension: 10
 
   NonlinearInterdependence:
     labels:
@@ -387,6 +393,7 @@
       - M03
     configs:
     - estimator: gaussian
+    - estimator: kozachenko
 
   CrossmapEntropy:
     labels:

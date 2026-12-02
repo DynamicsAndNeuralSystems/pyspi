@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Analyse a directory of per-cell bench JSONs to choose the anchor + percentile
-recipe for the pyspi/configs/benchmarked_p<N>.yaml cuts.
+recipe for the pyspi/configs/fastest_<N>.yaml cuts.
 
 Writes into --output-dir. Committed (small, human-readable):
   cell_summary.csv      (M, T, n_spis, n_failed, cell_wall_s, sum_amortized_s)

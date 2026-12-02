@@ -1,9 +1,13 @@
-# benchmarked_p99: about the cheapest 99% of the 231 SPIs in `full`, ranked by
+# fastest_90: about the cheapest 90% of the 231 SPIs in `full`, ranked by
 # amortized cost (SPIs that share a cache split its cost) at M = 16, T = 1000
 # on one core, with cache groups kept whole.
-# Current set: 229 SPIs (of the 231 in `full`).
-# Everything in `full` except bary_softdtw_corr and gpfit_RBF, which cost more than the
-# rest of `full` together.
+# Current set: 207 SPIs (of the 231 in `full`).
+# Placed by hand (see bench/README.md):
+#   in, above the cutoff: te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1 and cds (coverage; cost
+#     grows slowly with T).
+#   out, below the cutoff: softdtw_constraint-itakura (fastest_95; cost grows about as T^2 or
+#     faster); lcss and hsic_biased (fastest_99; lcss_constraint-itakura and hsic track them).
+#   kept although their cost grows about as T^2: anm and hsic (no other SPI tracks them closely).
 #
 .statistics.basic:
   Covariance:
@@ -164,16 +168,6 @@
     - biased: false
     - biased: true
 
-  MultiscaleGraphCorrelation:
-    labels:
-      - undirected
-      - nonlinear
-      - bivariate
-      - contemporaneous
-      - M14
-    dependencies:
-    configs:
-
   HilbertSchmidtIndependenceCriterion:
     labels:
       - undirected
@@ -184,29 +178,6 @@
     dependencies:
     configs:
     - biased: false
-    - biased: true
-
-  HellerHellerGorfine:
-    labels:
-      - undirected
-      - nonlinear
-      - bivariate
-      - contemporaneous
-      - M14
-    dependencies:
-    configs:
-
-  CrossMultiscaleGraphCorrelation:
-    labels:
-      - directed
-      - nonlinear
-      - bivariate
-      - time-dependent
-      - M14
-    dependencies:
-    configs:
-    - max_lag: 1
-    - max_lag: 10
 
   CrossDistanceCorrelation:
     labels:
@@ -218,7 +189,6 @@
     dependencies:
     configs:
     - max_lag: 1
-    - max_lag: 10
 
   DynamicTimeWarping:
     labels:
@@ -261,8 +231,6 @@
       - M10
     dependencies:
     configs:
-    - global_constraint: null
-    - global_constraint: itakura
     - global_constraint: sakoe_chiba
 
   LongestCommonSubsequence:
@@ -274,23 +242,8 @@
       - M10
     dependencies:
     configs:
-    - global_constraint: null
     - global_constraint: itakura
     - global_constraint: sakoe_chiba
-
-  Barycenter:
-    labels:
-      - undirected
-      - nonlinear
-      - signed
-      - bivariate
-      - time-dependent
-    dependencies:
-    configs:
-    - mode: dtw
-      statistic: corr
-      labels:
-      - M09
 
 
 .statistics.causal:
@@ -337,37 +290,11 @@
     dependencies:
     configs:
     - statistic: mean
-    - statistic: max
-    - statistic: mean
       embedding_dimension: 1
     - statistic: max
       embedding_dimension: 1
-    - statistic: mean
-      embedding_dimension: 10
-    - statistic: max
-      embedding_dimension: 10
-    - statistic: convergence
     - statistic: convergence
       embedding_dimension: 1
-    - statistic: convergence
-      embedding_dimension: 10
-
-  LaggedConvergentCrossMapping:
-    labels:
-      - directed
-      - nonlinear
-      - bivariate
-      - time-dependent
-      - M14
-    dependencies:
-    configs:
-    - statistic: tp
-      max_lag: 5
-      labels:
-      - signed
-      - timing
-    - statistic: skill
-      max_lag: 5
 
   NonlinearInterdependence:
     labels:
@@ -460,7 +387,6 @@
       - M03
     configs:
     - estimator: gaussian
-    - estimator: kozachenko
 
   CrossmapEntropy:
     labels:
@@ -489,8 +415,6 @@
       - M03
     configs:
     - estimator: gaussian
-    - estimator: kraskov
-      prop_k: 4
 
   StochasticInteraction:
     labels:
@@ -550,17 +474,6 @@
       - time-dependent
       - M04
     configs:
-    - estimator: kraskov
-      prop_k: 4
-      auto_embed_method: MAX_CORR_AIS
-      k_search_max: 10
-      tau_search_max: 4
-    - estimator: kraskov
-      prop_k: 4
-      auto_embed_method: MAX_CORR_AIS
-      k_search_max: 10
-      tau_search_max: 4
-      dyn_corr_excl: AUTO
     - estimator: kraskov
       prop_k: 4
       k_history: 2

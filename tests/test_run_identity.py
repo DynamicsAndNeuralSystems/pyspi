@@ -57,7 +57,7 @@ def test_checkpoint_rejects_a_different_dataset(tmp_path):
 def test_checkpoint_rejects_a_different_config(tmp_path):
     dataset = _data(seed=3)
     _run(dataset, tmp_path, config="fabfour")
-    _assert_foreign_directory_refused(dataset, tmp_path, config="fast")
+    _assert_foreign_directory_refused(dataset, tmp_path, config="fastest_90")
 
 
 def test_checkpoint_rejects_permuted_processes(tmp_path):
