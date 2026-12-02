@@ -24,7 +24,7 @@ The code is licensed under the [GNU General Public License](https://www.gnu.org/
 _pyspi_ has a sister package for univariate time series, [_pyhctsa_](https://github.com/DynamicsAndNeuralSystems/pyhctsa), which computes over 6300 interpretable features of a single time series.
 The two share the highly comparative approach: a large library of interpretable methods, compared on data rather than chosen in advance.
 They also share a common design: method sets defined in YAML, and the same quality codes for values that are not appropriate for the input.
-Use _pyhctsa_ to characterise each time series, and _pyspi_ to characterise how pairs of them interact.
+Use _pyhctsa_ to characterise each time series, and _pyspi_ to characterise how pairs of them interact, as in [Bryant et al. (2024)](https://doi.org/10.1371/journal.pcbi.1012692).
 
 **Feel free to reach out for help with real-world applications.**
 Feedback is much appreciated through [issues](https://github.com/DynamicsAndNeuralSystems/pyspi/issues), or [pull requests](https://github.com/DynamicsAndNeuralSystems/pyspi/pulls).
