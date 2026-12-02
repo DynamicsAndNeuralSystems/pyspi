@@ -21,6 +21,11 @@ _pyspi_ is a comprehensive python library for computing statistics of pairwise i
 The toolbox provides easy access to hundreds of methods for evaluating the relationship between pairs of time series, from simple statistics (like correlation) to advanced multi-step algorithms (like Granger causality).
 The code is licensed under the [GNU General Public License](https://www.gnu.org/licenses/gpl-3.0), version 3 or any later version (GPL-3.0-or-later).
 
+_pyspi_ has a sister package for univariate time series, [_pyhctsa_](https://github.com/DynamicsAndNeuralSystems/pyhctsa), which computes over 6300 interpretable features of a single time series.
+The two share the highly comparative approach: a large library of interpretable methods, compared on data rather than chosen in advance.
+They also share a common design: method sets defined in YAML, and the same quality codes for values that are not appropriate for the input.
+Use _pyhctsa_ to characterise each time series, and _pyspi_ to characterise how pairs of them interact.
+
 **Feel free to reach out for help with real-world applications.**
 Feedback is much appreciated through [issues](https://github.com/DynamicsAndNeuralSystems/pyspi/issues), or [pull requests](https://github.com/DynamicsAndNeuralSystems/pyspi/pulls).
 
@@ -286,9 +291,9 @@ Note that [preprint](https://arxiv.org/abs/2201.11941) and [free-to-read](https:
 ## Other highly comparative toolboxes 🧰
 If you are interested in trying other highly comparative toolboxes like _pyspi_, see the below list:
 
-- [_hctsa_](https://github.com/benfulcher/hctsa), the _highly comparative time-series analysis_ toolkit, computes 6392 time-series features from univariate time series.
+- [_pyhctsa_](https://github.com/DynamicsAndNeuralSystems/pyhctsa), _pyspi_'s sister package, computes over 6300 features of univariate time series in Python, with the same design as _pyspi_.
+- [_hctsa_](https://github.com/benfulcher/hctsa), the _highly comparative time-series analysis_ toolkit for Matlab, computes 6392 time-series features from univariate time series.
 - [_hcga_](https://github.com/barahona-research-group/hcga), a _highly comparative graph analysis_ toolkit, computes several thousands of graph features directly from any given network.
-- [_pyhctsa_](https://github.com/DynamicsAndNeuralSystems/pyhctsa), a python implementation of the _highly comparative time-series analysis_ toolkit.
 
 
 ## Our Contributors 🌟
