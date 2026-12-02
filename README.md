@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://time-series-features.gitbook.io/pyspi/">Documentation</a> &nbsp;·&nbsp;
-  <a href="https://github.com/DynamicsAndNeuralSystems/pyspi/blob/main/demos/pyspi_tutorial.ipynb">Tutorial</a> &nbsp;·&nbsp;
+  <a href="https://github.com/DynamicsAndNeuralSystems/pyspi/tree/main/tutorials">Tutorials</a> &nbsp;·&nbsp;
   <a href="https://doi.org/10.1038/s43588-023-00519-x">Paper</a> (<a href="https://rdcu.be/dn3JB">free to read</a>, <a href="https://arxiv.org/abs/2201.11941">arXiv preprint</a>)
 </p>
 
@@ -139,7 +139,7 @@ calc.compute()
 The Kozachenko-Leonenko entropy is undefined on tied values, so on `forex` the SPIs built on it (`je_kozachenko`, `ce_kozachenko`, `cce_kozachenko_n-5`, `xme_kozachenko_k1` and `si_kozachenko_k-1`) are not appropriate for it: their values are NaN, with the reason in `calc.not_appropriate` and the code `Quality.NAN` in `calc.quality`.
 The KSG (`kraskov`) SPIs run, because they break ties with a tiny fixed-seed jitter.
 
-The [tutorial notebook](https://github.com/DynamicsAndNeuralSystems/pyspi/blob/main/demos/pyspi_tutorial.ipynb) walks through the 3.0 API.
+The [tutorial notebooks](https://github.com/DynamicsAndNeuralSystems/pyspi/tree/main/tutorials) walk through the 3.0 API, and three case studies show how to find the SPIs that suit a classification problem: compute broadly, let the data select, then interpret the winners.
 Walkthrough tutorials in the online documentation, written for 2.x:
 [simple demonstration](https://time-series-features.gitbook.io/pyspi/usage/walkthrough-tutorials/getting-started-a-simple-demonstration) ·
 [finance](https://time-series-features.gitbook.io/pyspi/usage/walkthrough-tutorials/finance-stock-price-time-series) ·

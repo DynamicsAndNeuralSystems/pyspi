@@ -23,6 +23,9 @@ dist/
 # and they carry large non-rendering outputs. report.md is the tracked summary.
 bench/results/analysis/*.ipynb
 
+# Downloads and cached results of the tutorial notebooks.
+tutorials/data/
+
 # Raw benchmark cells are large, machine-specific inputs to the tracked summaries.
 bench/results/cells/pbs_config*.json
 
