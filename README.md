@@ -20,7 +20,7 @@
 <p align="center">
   <a href="https://time-series-features.gitbook.io/pyspi/">Documentation</a> &nbsp;·&nbsp;
   <a href="https://github.com/DynamicsAndNeuralSystems/pyspi/tree/main/tutorials">Tutorials</a> &nbsp;·&nbsp;
-  <a href="https://doi.org/10.1038/s43588-023-00519-x">Paper</a> (<a href="https://rdcu.be/dn3JB">free to read</a>, <a href="https://arxiv.org/abs/2201.11941">arXiv preprint</a>)
+  <a href="https://doi.org/10.1038/s43588-023-00519-x">Nat Comp Sci Paper</a> (<a href="https://rdcu.be/dn3JB">free to read</a>, <a href="https://arxiv.org/abs/2201.11941">arXiv preprint</a>)
 </p>
 
 _pyspi_ is a comprehensive python library for computing statistics of pairwise interactions (SPIs) from multivariate time-series (MTS) data.
@@ -122,7 +122,7 @@ Self-pairs are dropped unless `include_self=True`.
 Or from the command line, writing a results table next to your data:
 
 ```bash
-python -m pyspi compute --data ts.npy --config fast --n-jobs 4 --output results.npz
+python -m pyspi compute --data ts.npy --config benchmarked_p90 --n-jobs 4 --output results.npz
 ```
 
 Try it on a bundled example dataset:
@@ -131,12 +131,12 @@ Try it on a bundled example dataset:
 from pyspi.data import load_dataset, available_datasets
 
 available_datasets()                   # forex, cml, standard_normal
-calc = Calculator(dataset=load_dataset("forex"), config="fabfour")
+calc = Calculator(dataset=load_dataset("forex"), config="benchmarked_p90")
 calc.compute()
 ```
 
 `forex` is quantised: every one of its seven processes contains repeated values (24–212 distinct values across 250 observations).
-The Kozachenko-Leonenko entropy is undefined on tied values, so on `forex` the SPIs built on it (`je_kozachenko`, `ce_kozachenko`, `cce_kozachenko_n-5`, `xme_kozachenko_k1` and `si_kozachenko_k-1`) are not appropriate for it: their values are NaN, with the reason in `calc.not_appropriate` and the code `Quality.NAN` in `calc.quality`.
+The Kozachenko-Leonenko entropy is undefined on tied values, so on `forex` the SPIs in this set built on it (`je_kozachenko`, `ce_kozachenko`, `xme_kozachenko_k1` and `si_kozachenko_k-1`) are not appropriate for it: their values are NaN, with the reason in `calc.not_appropriate` and the code `Quality.NAN` in `calc.quality`.
 The KSG (`kraskov`) SPIs run, because they break ties with a tiny fixed-seed jitter.
 
 The [tutorial notebooks](https://github.com/DynamicsAndNeuralSystems/pyspi/tree/main/tutorials) walk through the 3.0 API, and two case studies show how to find the SPIs that suit a classification problem: compute broadly, let the data select, then interpret the winners.
@@ -154,13 +154,10 @@ name or a path to your own YAML:
 | `config=` | SPIs | Use when |
 |:----------|-----:|:---------|
 | `"full"` (default) | 231 | You want everything and can afford it. |
-| `"fast"` | 138 | General use; drops the slowest SPIs. |
 | `"benchmarked_p99"` | 229 | Everything except `bary_softdtw_corr` and `gpfit_RBF`, which cost more than the other 229 together. |
 | `"benchmarked_p95"` | 213 | p90 plus costlier settings of its methods (`ccm_E-10`, `dcorrx_maxlag-10`, `cce_kozachenko`, Itakura soft-DTW). |
 | `"benchmarked_p90"` | 207 | Large batches. |
 | `"benchmarked_p80"` | 185 | Cost-constrained sweeps. |
-| `"sonnet"` | 14 | One representative SPI per module (M01-M14); M07 has no bundled SPI, so M14 has two. |
-| `"fabfour"` | 4 | Smoke tests and quick sanity checks. |
 
 Each `benchmarked_p<N>` set holds about the cheapest *N*% of the 231 SPIs in `full`, ranked by amortized cost (SPIs that share a cache split its cost) on one core at *M* = 16, *T* = 1000, with cache groups kept whole.
 A few SPIs are placed by hand, and each config's header lists them.
@@ -231,7 +228,7 @@ Without it, or for a script piped to `python -`, pyspi raises a `RuntimeError` s
 
 ```python
 if __name__ == "__main__":
-    calc = Calculator(dataset=X, config="fast")
+    calc = Calculator(dataset=X, config="benchmarked_p90")
     calc.compute(n_jobs=4)
     calc.save("results.npz")
 ```
