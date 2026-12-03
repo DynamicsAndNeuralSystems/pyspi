@@ -3,9 +3,9 @@ revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.12' and platform_machine == 'ARM64' and sys_platform == 'win32'",
-    "(python_full_version >= '3.12' and platform_machine != 'ARM64') or (python_full_version >= '3.12' and sys_platform != 'win32')",
+    "python_full_version >= '3.12' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
     "python_full_version < '3.12' and platform_machine == 'ARM64' and sys_platform == 'win32'",
-    "(python_full_version < '3.12' and platform_machine != 'ARM64') or (python_full_version < '3.12' and sys_platform != 'win32')",
+    "python_full_version < '3.12' and (platform_machine != 'ARM64' or sys_platform != 'win32')",
 ]
 
 [[package]]
@@ -1646,6 +1646,10 @@ testing = [
 tsfile = [
     { name = "aeon" },
 ]
+tutorials = [
+    { name = "ipykernel" },
+    { name = "matplotlib" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -1665,7 +1669,9 @@ requires-dist = [
     { name = "dtaidistance", specifier = ">=2.3.12" },
     { name = "hyppo", specifier = ">=0.5.2" },
     { name = "ipykernel", marker = "extra == 'bench'", specifier = ">=6.29" },
+    { name = "ipykernel", marker = "extra == 'tutorials'", specifier = ">=6.29" },
     { name = "matplotlib", marker = "extra == 'bench'", specifier = ">=3.8" },
+    { name = "matplotlib", marker = "extra == 'tutorials'", specifier = ">=3.8" },
     { name = "mne", specifier = ">=1.6" },
     { name = "mne-connectivity", specifier = ">=0.5" },
     { name = "nbformat", marker = "extra == 'bench'", specifier = ">=5.10" },
@@ -1686,7 +1692,7 @@ requires-dist = [
     { name = "tqdm", specifier = ">=4.65" },
     { name = "tslearn", specifier = ">=0.10" },
 ]
-provides-extras = ["testing", "tsfile", "bench"]
+provides-extras = ["testing", "tsfile", "tutorials", "bench"]
 
 [package.metadata.requires-dev]
 dev = [

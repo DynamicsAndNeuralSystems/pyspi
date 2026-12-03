@@ -91,6 +91,13 @@ testing = [
 tsfile = [
     "aeon>=1.0",
 ]
+# Optional: plotting and notebook kernel for the case-study notebooks in
+# tutorials/. scikit-learn and joblib, which they also use, are already
+# installed with pyspi.
+tutorials = [
+    "matplotlib>=3.8",
+    "ipykernel>=6.29",
+]
 # Optional: the compute-cost benchmark suite and its analysis notebook (bench/).
 # Not needed to use pyspi.
 bench = [
