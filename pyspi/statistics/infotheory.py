@@ -1887,7 +1887,10 @@ class MutualInfo(InfoTheoryBase, Undirected):
     correlation ``r`` (with a relative ridge of 1e-8, which bounds it at about
     8.86 nats); it is not appropriate (``NotAppropriate``, NaN in a
     Calculator table) for two samples or fewer, where the pair's sample
-    covariance is singular. The ``kraskov`` estimate is the KSG
+    covariance is singular. A ``gaussian`` value at that bound means the pair
+    is an exact linear copy (``|r| = 1`` to within the ridge); the ridge caps
+    the value there but does not set it, so the pair is kept rather than
+    refused. The ``kraskov`` estimate is the KSG
     nearest-neighbour estimator 1 [1]_ on standardised series, with repeated
     values first broken by tiny fixed-seed jitter, so it is deterministic.
     The ``kernel`` estimate counts neighbours in a box kernel, as in JIDT
@@ -1995,9 +1998,12 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     correlation ``r`` (with a relative ridge of 1e-8, which bounds it at about
     8.86 nats); it is not appropriate (``NotAppropriate``, NaN in a
     Calculator table) for three samples or fewer, which leave two or fewer
-    lagged pairs and a singular sample covariance. The ``kraskov`` estimate
-    is the KSG nearest-neighbour estimator 1 [1]_ on standardised series,
-    with repeated values first broken by tiny fixed-seed jitter, so it is
+    lagged pairs and a singular sample covariance. A ``gaussian`` value at
+    that bound means the target is an exact linear copy of the source one
+    sample earlier (``|r| = 1`` to within the ridge); the ridge caps the value
+    there but does not set it, so the pair is kept rather than refused. The
+    ``kraskov`` estimate is the KSG nearest-neighbour estimator 1 [1]_ on
+    standardised series, with repeated values first broken by tiny fixed-seed jitter, so it is
     deterministic. The ``kernel`` estimate counts neighbours in a box kernel,
     as in JIDT [2]_, excluding the point itself. The ``kraskov`` estimate,
     and the ``kernel`` estimate with a Theiler window, can fall slightly
