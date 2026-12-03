@@ -54,6 +54,20 @@ from pyspi.base import (
 # unaffected by rescaling any one variable.
 GAUSSIAN_RIDGE = 1e-8
 
+# A Gaussian conditional entropy H(Y | X) is set by the ridge, not by the data,
+# when Y is a linear function of X to within the ridge: a target that is an
+# exact lagged copy of a source sample it is conditioned on, or that its own
+# past predicts exactly (a pure sinusoid, say). Its residual variance is then
+# the ridge's noise, and the value depends on GAUSSIAN_RIDGE alone. Such an
+# estimate is not appropriate when the ridge supplies more than this share of
+# the residual variance (_gaussian_ridge_share), which bounds the ridge's
+# effect on each accepted term by -0.5*log(1 - 0.1), about 0.05 nats. An exact
+# or near copy is at about 1. In simulations, a pair above 0.1 typically moves
+# by more than 0.1 nats when the ridge is 100 times smaller. Several hundred
+# simulated benchmark systems and EEG, fMRI and motion recordings stay below
+# 2e-4; only noise-free simulations of smooth or periodic dynamics fall between.
+GAUSSIAN_RIDGE_SHARE_MAX = 0.1
+
 
 def _gaussian_mi_from_r(r, ridge_rel=GAUSSIAN_RIDGE):
     """
@@ -117,6 +131,93 @@ def _gaussian_log_det(cov, ridge_rel=GAUSSIAN_RIDGE):
     if sign <= 0 or not np.isfinite(log_det):
         return np.nan
     return float(log_det)
+
+
+def _gaussian_ridge_share(cov, n_cond, ridge_rel=GAUSSIAN_RIDGE):
+    """
+    Share of the residual variance of ``H(Y | X)`` that the ridge supplies.
+
+    ``cov`` is the covariance of ``[X, Y]``, with ``X`` its first ``n_cond``
+    columns. Returns ``2 * dH(Y | X) / d(log ridge)``, that is
+    ``ridge * (tr(A^-1 D) - tr(B^-1 D_X))`` for the ridged covariance ``A``,
+    its ``X`` block ``B`` and ``D = diag(diag(cov))``. For a one-dimensional
+    ``Y`` this is the fraction of the ridged conditional variance that the
+    ridge adds: about 1 when ``Y`` is a linear function of ``X``, and of
+    order the ridge itself when it is not. A singular ``X`` block alone (a
+    sinusoidal source, say) does not raise it, since the ridge's effect on
+    ``H(X)`` cancels in the difference. Summed over the dimensions of ``Y``.
+    NaN when the covariance is not finite or has a variance that is not
+    positive.
+    """
+    cov = np.asarray(cov, dtype=np.float64)
+    diag = np.diag(cov)
+    if not np.all(np.isfinite(cov)) or np.any(diag <= 0):
+        return np.nan
+    # Scaled to unit diagonal, which leaves the share unchanged.
+    scale = 1.0 / np.sqrt(diag)
+    corr = cov * np.outer(scale, scale)
+    eye = np.eye(corr.shape[0])
+    try:
+        share = np.trace(np.linalg.inv(corr + ridge_rel * eye))
+        if n_cond:
+            share -= np.trace(np.linalg.inv(
+                corr[:n_cond, :n_cond] + ridge_rel * eye[:n_cond, :n_cond]))
+    except np.linalg.LinAlgError:
+        return np.nan
+    return float(ridge_rel * share)
+
+
+def _gaussian_pair_ridge_share(r, ridge_rel=GAUSSIAN_RIDGE):
+    """
+    `_gaussian_ridge_share` of ``H(y | x)`` for a pair with correlation ``r``.
+
+    The closed form on a 2x2 block, vectorised over ``r``.
+    """
+    r = np.abs(np.asarray(r, dtype=np.float64))
+    a = 1.0 + ridge_rel
+    # Factored, as in _gaussian_pairwise_joint_entropy.
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return ridge_rel * (2.0 * a / ((a - r) * (a + r)) - 1.0 / a)
+
+
+def _ridge_set_error(share, measure, target, conditioning):
+    """
+    ``NotAppropriate`` when the ridge supplies ``share`` of a residual variance.
+
+    None when ``share`` is at most ``GAUSSIAN_RIDGE_SHARE_MAX`` (or NaN, which
+    the log-determinant reports by itself). ``target`` and ``conditioning``
+    name the two sides of the conditional entropy, for the message.
+    """
+    if not share > GAUSSIAN_RIDGE_SHARE_MAX:
+        return None
+    return NotAppropriate(
+        f"The Gaussian {measure} is set by the ridge, not by the data: "
+        f"{target} is a linear function of {conditioning} to within the "
+        f"ridge, which supplies {min(share, 1.0):.0%} of its residual "
+        f"variance (more than {GAUSSIAN_RIDGE_SHARE_MAX:.0%}). This happens "
+        f"when one series is an exact, or nearly exact, lagged copy of the "
+        f"other within the conditioning window, or when a series is exactly "
+        f"predictable from its own past.")
+
+
+def _gaussian_conditional_entropy(Y, X, measure, target, conditioning):
+    """
+    Gaussian ``H(Y | X) = H(X, Y) - H(X)`` of ``(N, d)`` arrays, in nats.
+
+    Not appropriate when there are no more rows than the columns of
+    ``[X, Y]`` (``_require_gaussian_samples``), or when the value is set by
+    the ridge (``_gaussian_ridge_share``). ``X`` may have no columns.
+    """
+    XY = np.concatenate([X, Y], axis=1)
+    N, d = XY.shape
+    _require_gaussian_samples(N, d, measure, f"{d} variables")
+    err = _ridge_set_error(
+        _gaussian_ridge_share(np.cov(XY, rowvar=False, ddof=1), X.shape[1]),
+        measure, target, conditioning)
+    if err is not None:
+        raise err
+    H_X = _gaussian_entropy_from_data(X) if X.shape[1] else 0.0
+    return _gaussian_entropy_from_data(XY) - H_X
 
 
 def _require_gaussian_samples(n, d, measure, setting):
@@ -1166,7 +1267,18 @@ def _gaussian_te_bivariate(src, targ, k_history, k_tau, l_history, l_tau):
     YfYpXp = np.concatenate([Y_f, Y_p, X_p], axis=1)
     YpXp = np.concatenate([Y_p, X_p], axis=1)
 
-    te = 0.5 * (_slogdet(YfYp) - _slogdet(Y_p) - _slogdet(YfYpXp) + _slogdet(YpXp))
+    # The full conditional variance is the smaller, so it is set by the ridge
+    # whenever the restricted one (a target predictable from its past) is.
+    err = _ridge_set_error(
+        _gaussian_ridge_share(
+            np.cov(np.concatenate([YpXp, Y_f], axis=1), rowvar=False, ddof=1),
+            YpXp.shape[1]),
+        "transfer entropy", "the target's next sample",
+        "its own past and the source's past")
+    if err is not None:
+        raise err
+
+    te =0.5 * (_slogdet(YfYp) - _slogdet(Y_p) - _slogdet(YfYpXp) + _slogdet(YpXp))
     return float(te)
 
 
@@ -1503,11 +1615,20 @@ class InfoTheoryBase(Unsigned):
 
         return data.joint_entropy[key][i, j]
 
-    def _compute_conditional_entropy(self, X, Y):
+    def _compute_conditional_entropy(self, X, Y, measure="conditional entropy",
+                                     target="the target",
+                                     conditioning="the conditioning set"):
+        """
+        ``H(X | Y)`` of ``(N, d)`` arrays, in nats.
+
+        The Gaussian estimate is not appropriate when it is set by the ridge
+        (``_gaussian_conditional_entropy``); ``measure``, ``target`` and
+        ``conditioning`` name its parts for that message.
+        """
         est = self._estimator
         if est in ('gaussian', 'kraskov'):
-            XY = np.concatenate([X, Y], axis=1)
-            return _gaussian_entropy_from_data(XY) - _gaussian_entropy_from_data(Y)
+            return _gaussian_conditional_entropy(X, Y, measure, target,
+                                                 conditioning)
         else:
             # kozachenko or kernel
             XY = np.concatenate([X, Y], axis=1)
@@ -1663,7 +1784,10 @@ class ConditionalEntropy(InfoTheoryBase, Directed):
     The ``gaussian`` estimate is the entropy of a Gaussian with the sample
     covariance (with a relative ridge of 1e-8 on its diagonal); it is not
     appropriate (``NotAppropriate``, NaN in a Calculator table) for two
-    samples or fewer, where that covariance is singular.
+    samples or fewer, where that covariance is singular, and when the value
+    is set by the ridge rather than the data: when the column is a linear
+    function of the row to within the ridge (it supplies more than a tenth
+    of the residual variance, so ``|r| > 1 - 1e-7`` or so), as for a copy.
     The ``kozachenko`` estimate is the Kozachenko-Leonenko nearest-neighbour
     estimator [1]_ (k = 1, Euclidean norm). The ``kernel`` estimate counts
     neighbours in a box kernel, as in JIDT [2]_.
@@ -1706,8 +1830,19 @@ class ConditionalEntropy(InfoTheoryBase, Directed):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
+    _RIDGE_SET = ("conditional entropy", "the column process",
+                  "the row process")
+
     @parse_bivariate
     def bivariate(self, data, i=None, j=None):
+        if self._estimator == 'gaussian':
+            z = data.to_numpy(squeeze=True)
+            if z.shape[1] > 2:
+                err = _ridge_set_error(
+                    _gaussian_pair_ridge_share(np.corrcoef(z[i], z[j])[0, 1]),
+                    *self._RIDGE_SET)
+                if err is not None:
+                    raise err
         return self._compute_joint_entropy(data, i=i, j=j) - self._compute_entropy(
             data, i=i
         )
@@ -1720,11 +1855,24 @@ class ConditionalEntropy(InfoTheoryBase, Directed):
                                       "the two processes")
             variances = np.var(Z, axis=1, ddof=1)
             # Marginal entropy uses the same ridge as the scalar path.
-            H_marginal = 0.5 * np.log(2 * np.pi * np.e * (variances + 1e-8 * variances))
+            H_marginal = 0.5 * np.log(
+                2 * np.pi * np.e * (variances + GAUSSIAN_RIDGE * variances))
             JE = _gaussian_pairwise_joint_entropy(Z)
             CE = JE - H_marginal[:, None]
-            np.fill_diagonal(CE, np.nan)
-            return CE
+            share = _gaussian_pair_ridge_share(np.corrcoef(Z))
+
+            # A pair set by the ridge is not appropriate, as in bivariate().
+            def compute(i, j):
+                err = _ridge_set_error(share[i, j], *self._RIDGE_SET)
+                if err is not None:
+                    raise err
+                return CE[i, j]
+
+            M = Z.shape[0]
+            result = np.full((M, M), np.nan)
+            return fill_pairwise(
+                self.identifier, result,
+                [(i, j) for i in range(M) for j in range(M) if i != j], compute)
         return super().multivariate(data)
 
 
@@ -1739,7 +1887,10 @@ class MutualInfo(InfoTheoryBase, Undirected):
     correlation ``r`` (with a relative ridge of 1e-8, which bounds it at about
     8.86 nats); it is not appropriate (``NotAppropriate``, NaN in a
     Calculator table) for two samples or fewer, where the pair's sample
-    covariance is singular. The ``kraskov`` estimate is the KSG
+    covariance is singular. A ``gaussian`` value at that bound means the pair
+    is an exact linear copy (``|r| = 1`` to within the ridge); the ridge caps
+    the value there but does not set it, so the pair is kept rather than
+    refused. The ``kraskov`` estimate is the KSG
     nearest-neighbour estimator 1 [1]_ on standardised series, with repeated
     values first broken by tiny fixed-seed jitter, so it is deterministic.
     The ``kernel`` estimate counts neighbours in a box kernel, as in JIDT
@@ -1847,11 +1998,15 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     correlation ``r`` (with a relative ridge of 1e-8, which bounds it at about
     8.86 nats); it is not appropriate (``NotAppropriate``, NaN in a
     Calculator table) for three samples or fewer, which leave two or fewer
-    lagged pairs and a singular sample covariance. The ``kraskov`` estimate
-    is the KSG nearest-neighbour estimator 1 [1]_ on standardised series,
-    with repeated values first broken by tiny fixed-seed jitter, so it is
-    deterministic. The ``kernel`` estimate counts neighbours in a box kernel,
-    as in JIDT [2]_, excluding the point itself. The ``kraskov`` estimate,
+    lagged pairs and a singular sample covariance. A ``gaussian`` value at
+    that bound means the target is an exact linear copy of the source one
+    sample earlier (``|r| = 1`` to within the ridge); the ridge caps the value
+    there but does not set it, so the pair is kept rather than refused. The
+    ``kraskov`` estimate is the KSG nearest-neighbour estimator 1 [1]_ on
+    standardised series, with repeated values first broken by tiny
+    fixed-seed jitter, so it is deterministic. The ``kernel`` estimate counts
+    neighbours in a box kernel, as in JIDT [2]_, excluding the point itself.
+    The ``kraskov`` estimate,
     and the ``kernel`` estimate with a Theiler window, can fall slightly
     below zero for independent processes. A pair is not appropriate for the
     ``kernel`` estimate when every joint box is empty, as in short series,
@@ -1972,7 +2127,12 @@ class TransferEntropy(InfoTheoryBase, Directed):
     NaN in a Calculator table) when the aligned sample count
     ``T - 1 - max((k_history - 1) * k_tau, (l_history - 1) * l_tau)`` does
     not exceed ``1 + k_history + l_history``, where the sample covariance is
-    singular. The ``kraskov`` estimator computes the
+    singular, and when the value is set by the ridge rather than the data:
+    when the target's next sample is a linear function of its own past and
+    the source's past to within the ridge (it supplies more than a tenth of
+    the full residual variance), as for a target that is an exact copy of a
+    source sample in the source embedding, or that its own past predicts
+    exactly. The ``kraskov`` estimator computes the
     conditional mutual information directly with the Frenzel-Pompe
     nearest-neighbour estimator [4]_ [5]_, after repeated values are broken
     by tiny fixed-seed jitter. The ``kernel`` estimator counts neighbours in
@@ -2327,6 +2487,11 @@ class CrossmapEntropy(InfoTheoryBase, Directed):
     (``NotAppropriate``, NaN in a Calculator table) when the ``T - k``
     aligned samples do not exceed the joint dimension ``max(k, 2)``
     (``T <= 20`` for ``k = 10``), where the sample covariance is singular.
+    It is also not appropriate when the value is set by the ridge rather
+    than the data: when the target's current sample is a linear function of
+    the source's past to within the ridge (it supplies more than a tenth of
+    the residual variance), as for a target that is an exact or nearly exact
+    copy of the source delayed by 1 to ``k - 1`` samples.
     The ``kozachenko`` estimate needs ``T >= k + 2`` (two aligned samples,
     so each has a nearest neighbour) and the ``kernel`` estimate
     ``T >= k + 1``; shorter series are not appropriate.
@@ -2396,6 +2561,15 @@ class CrossmapEntropy(InfoTheoryBase, Directed):
 
         joint = np.concatenate([src_past, np.expand_dims(targ_future, axis=1)], axis=1)
 
+        if self._estimator == "gaussian":
+            err = _ridge_set_error(
+                _gaussian_ridge_share(np.cov(joint, rowvar=False, ddof=1),
+                                      src_past.shape[1]),
+                "cross-map entropy", "the target's current sample",
+                "the source's past")
+            if err is not None:
+                raise err
+
         self._entropy_calc.initialise(joint.shape[1])
         self._entropy_calc.setObservations(joint)
         H_xy = self._entropy_calc.computeAverageLocalOfObservations()
@@ -2433,7 +2607,13 @@ class CausalEntropy(InfoTheoryBase, Directed):
     kernel, as in JIDT [3]_. The ``gaussian`` estimate is not appropriate
     (``NotAppropriate``, NaN in a Calculator table) when ``T < 3n``: its
     last term has ``2n`` dimensions over ``T - n + 1`` times, and with no
-    more samples than dimensions the sample covariance is singular.
+    more samples than dimensions the sample covariance is singular. It is
+    also not appropriate when a term is set by the ridge rather than the
+    data: when the target's current sample is a linear function of its own
+    past and the source's present and past to within the ridge (it supplies
+    more than a tenth of the residual variance), as for a target that is an
+    exact copy of the source delayed by 0 to ``n - 1`` samples, or that its
+    own past predicts exactly (a pure sinusoid).
     The ``kozachenko`` estimate is not appropriate when ``T < n + 1``, where
     the last term has a single time and no nearest neighbour.
     A ``kozachenko`` estimate is not appropriate (NaN) for a pair with any
@@ -2497,7 +2677,10 @@ class CausalEntropy(InfoTheoryBase, Directed):
             Xp = _numpy_delay_embedding(src, i)
             XYp = np.concatenate([Yp, Xp], axis=1)
             Yf = np.expand_dims(targ[i - 1:], 1)
-            causal_entropy += self._compute_conditional_entropy(Yf, XYp)
+            causal_entropy += self._compute_conditional_entropy(
+                Yf, XYp, "causally conditioned entropy",
+                "the target's current sample",
+                "its own past and the source's present and past")
         return causal_entropy
 
     def _getkey(self):
@@ -2532,7 +2715,9 @@ class DirectedInfo(CausalEntropy, Directed):
     ``x_t``. The ``gaussian`` estimate is not appropriate
     (``NotAppropriate``, NaN in a Calculator table) when ``T <= 3n``, since
     its largest term has ``2n`` dimensions over ``T - n`` times and with no
-    more samples than dimensions the sample covariance is singular; for the
+    more samples than dimensions the sample covariance is singular, and when
+    a term is set by the ridge rather than the data, as for
+    `CausalEntropy`; for the
     other estimators it is not appropriate when ``T < n + 2``, which leaves
     fewer than two times, and the ``kraskov`` estimate also when the
     ``T - n`` times leave fewer than ``prop_k`` neighbours (``T < n + 5``
@@ -2646,6 +2831,18 @@ class DirectedInfo(CausalEntropy, Directed):
                 total += _ksg_cmi(y_now, Xpast, Ypast, int(self._prop_k), w)
                 continue
 
+            if self._estimator == "gaussian":
+                # The full term conditions on the most, so it is set by the
+                # ridge whenever the restricted one is.
+                full = np.hstack([Ypast, Xpast, y_now])
+                err = _ridge_set_error(
+                    _gaussian_ridge_share(np.cov(full, rowvar=False, ddof=1),
+                                          full.shape[1] - 1),
+                    "directed information", "the target's current sample",
+                    "its own past and the source's present and past")
+                if err is not None:
+                    raise err
+
             # H(Y_i | Y^{i-1}) - H(Y_i | Y^{i-1}, X^i)
             h_y_given_ypast = (
                 self._entropy_of(np.hstack([y_now, Ypast])) - self._entropy_of(Ypast)
@@ -2676,7 +2873,11 @@ class StochasticInteraction(InfoTheoryBase, Undirected):
     kernel, as in JIDT [3]_. The ``gaussian`` estimate is not appropriate
     (``NotAppropriate``, NaN in a Calculator table) when the ``T - d``
     aligned samples do not exceed the four dimensions of the pair and its
-    past, where the sample covariance is singular. The ``kernel`` estimate
+    past, where the sample covariance is singular, and when one of its
+    conditional entropies is set by the ridge rather than the data (the
+    ridge supplies more than a tenth of the residual variance): for a pair in
+    which one process is an exact copy of the other at lag 0 or ``d``, or
+    a process its own past predicts exactly. The ``kernel`` estimate
     is positively biased in short series, so compare pairs within a dataset
     rather than reading the absolute level.
     A ``kozachenko`` estimate is not appropriate (NaN) for a pair with any
@@ -2727,13 +2928,20 @@ class StochasticInteraction(InfoTheoryBase, Undirected):
                 xy.shape[0] - tau, 4, "stochastic interaction",
                 f"both processes now and at delay = {tau}")
 
-        H_joint = self._compute_conditional_entropy(xy[tau:], xy[:-tau])
+        measure = "stochastic interaction"
+        H_joint = self._compute_conditional_entropy(
+            xy[tau:], xy[:-tau], measure, "the pair's present",
+            "the pair's past")
         # H(X_t | X_{t-tau}) depends on one series: computed once per process.
         tag = ("si_conditional", tau)
         H_src = self._per_process(data, tag, i, lambda: (
-            self._compute_conditional_entropy(x[tau:], x[:-tau])))
+            self._compute_conditional_entropy(
+                x[tau:], x[:-tau], measure, "a process's present",
+                "its own past")))
         H_targ = self._per_process(data, tag, j, lambda: (
-            self._compute_conditional_entropy(y[tau:], y[:-tau])))
+            self._compute_conditional_entropy(
+                y[tau:], y[:-tau], measure, "a process's present",
+                "its own past")))
 
         return H_src + H_targ - H_joint
 

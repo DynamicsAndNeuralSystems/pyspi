@@ -203,6 +203,16 @@ EXPECTED_REFUSALS.update({
     for seed in SEEDS
 })
 
+# Gaussian directed information conditions the target on the source at lag 0,
+# so for a copy its residual variance is the ridge's, and every pair here is
+# a copy: each is set by the ridge and refused, and so is the SPI.
+EXPECTED_REFUSALS.update({
+    ("di_gaussian", "duplicate_and_collinear", seed, T):
+        (NotAppropriate, r"set by the ridge, not by the data")
+    for seed in SEEDS
+    for T in (T_SHORT, T_LONG)
+})
+
 
 @pytest.mark.parametrize("name,seed,T", ALL_CASES)
 def test_representative_spis_give_a_result_or_an_explicit_refusal(name, seed, T):

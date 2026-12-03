@@ -76,6 +76,17 @@ KNOWN_UNESTIMABLE.setdefault("cml_M5_T100", {})["pac_mi_excess_p-0-01-0-05_a-0-1
     "the 50 samples kept at T=100 leave a phase bin of the 0.01-0.05 band "
     "empty for every source")
 
+# The seven noise-free Kuramoto oscillators are smooth enough that the selected
+# 10-lag embeddings predict each target's next sample to about 1e-7 of its
+# variance. The ridge then supplies 18-41% of every pair's residual variance,
+# above the 10% limit, so every pair of the auto-embedded Gaussian transfer
+# entropy is not appropriate.
+KNOWN_UNESTIMABLE.setdefault("kuramoto_M7_T100", {})[
+    "gc_gaussian_MAX-CORR-AIS_k-max-10_tau-max-2"] = (
+    "the ridge supplies more than a tenth of the residual variance of every "
+    "pair: the noise-free oscillators are linearly predictable from their "
+    "10-lag pasts")
+
 
 def build_tables(dataset_name, config="full", seed=42):
     """Compute every SPI on ``dataset_name`` and return ``{spi_key: MxM array}``."""
