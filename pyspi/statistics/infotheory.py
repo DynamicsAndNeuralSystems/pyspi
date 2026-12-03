@@ -60,11 +60,13 @@ GAUSSIAN_RIDGE = 1e-8
 # past predicts exactly (a pure sinusoid, say). Its residual variance is then
 # the ridge's noise, and the value depends on GAUSSIAN_RIDGE alone. Such an
 # estimate is not appropriate when the ridge supplies more than this share of
-# the residual variance (_gaussian_ridge_share): the ridge, not the data, then
-# sets most of it. An exact or near copy is at about 1; genuine data stay
-# below 0.5 (smooth coupled oscillators at T = 100, with a 10-lag embedding,
-# reach about 0.4, and most data are below 1e-5).
-GAUSSIAN_RIDGE_SHARE_MAX = 0.5
+# the residual variance (_gaussian_ridge_share), which bounds the ridge's
+# effect on each accepted term by -0.5*log(1 - 0.1), about 0.05 nats. An exact
+# or near copy is at about 1. In simulations, a pair above 0.1 typically moves
+# by more than 0.1 nats when the ridge is 100 times smaller. Several hundred
+# simulated benchmark systems and EEG, fMRI and motion recordings stay below
+# 2e-4; only noise-free simulations of smooth or periodic dynamics fall between.
+GAUSSIAN_RIDGE_SHARE_MAX = 0.1
 
 
 def _gaussian_mi_from_r(r, ridge_rel=GAUSSIAN_RIDGE):
@@ -1784,8 +1786,8 @@ class ConditionalEntropy(InfoTheoryBase, Directed):
     appropriate (``NotAppropriate``, NaN in a Calculator table) for two
     samples or fewer, where that covariance is singular, and when the value
     is set by the ridge rather than the data: when the column is a linear
-    function of the row to within the ridge (it supplies more than half of
-    the residual variance, so ``|r| > 1 - 1e-8`` or so), as for a copy.
+    function of the row to within the ridge (it supplies more than a tenth
+    of the residual variance, so ``|r| > 1 - 1e-7`` or so), as for a copy.
     The ``kozachenko`` estimate is the Kozachenko-Leonenko nearest-neighbour
     estimator [1]_ (k = 1, Euclidean norm). The ``kernel`` estimate counts
     neighbours in a box kernel, as in JIDT [2]_.
@@ -2120,7 +2122,7 @@ class TransferEntropy(InfoTheoryBase, Directed):
     not exceed ``1 + k_history + l_history``, where the sample covariance is
     singular, and when the value is set by the ridge rather than the data:
     when the target's next sample is a linear function of its own past and
-    the source's past to within the ridge (it supplies more than half of
+    the source's past to within the ridge (it supplies more than a tenth of
     the full residual variance), as for a target that is an exact copy of a
     source sample in the source embedding, or that its own past predicts
     exactly. The ``kraskov`` estimator computes the
@@ -2480,7 +2482,7 @@ class CrossmapEntropy(InfoTheoryBase, Directed):
     (``T <= 20`` for ``k = 10``), where the sample covariance is singular.
     It is also not appropriate when the value is set by the ridge rather
     than the data: when the target's current sample is a linear function of
-    the source's past to within the ridge (it supplies more than half of
+    the source's past to within the ridge (it supplies more than a tenth of
     the residual variance), as for a target that is an exact or nearly exact
     copy of the source delayed by 1 to ``k - 1`` samples.
     The ``kozachenko`` estimate needs ``T >= k + 2`` (two aligned samples,
@@ -2602,7 +2604,7 @@ class CausalEntropy(InfoTheoryBase, Directed):
     also not appropriate when a term is set by the ridge rather than the
     data: when the target's current sample is a linear function of its own
     past and the source's present and past to within the ridge (it supplies
-    more than half of the residual variance), as for a target that is an
+    more than a tenth of the residual variance), as for a target that is an
     exact copy of the source delayed by 0 to ``n - 1`` samples, or that its
     own past predicts exactly (a pure sinusoid).
     The ``kozachenko`` estimate is not appropriate when ``T < n + 1``, where
@@ -2866,7 +2868,7 @@ class StochasticInteraction(InfoTheoryBase, Undirected):
     aligned samples do not exceed the four dimensions of the pair and its
     past, where the sample covariance is singular, and when one of its
     conditional entropies is set by the ridge rather than the data (the
-    ridge supplies more than half of the residual variance): for a pair in
+    ridge supplies more than a tenth of the residual variance): for a pair in
     which one process is an exact copy of the other at lag 0 or ``d``, or
     a process its own past predicts exactly. The ``kernel`` estimate
     is positively biased in short series, so compare pairs within a dataset

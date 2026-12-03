@@ -6,7 +6,7 @@
 
 - **Gaussian conditional entropies took values set by the ridge, not by the data, when the target is a linear function of what it is conditioned on**: a target that is an exact or nearly exact lagged copy of a source sample in the conditioning window, or a series that its own past predicts exactly.
   The residual variance is then the ridge's (1e-8 of the variance), so `xme_gaussian_*` gave about −7.4, `cce_gaussian_*` −28 to −37, `di_gaussian_*` 35 to 44, and `gc_gaussian_*` and `si_gaussian_*` about 8.7, all recorded as successful.
-  Such a pair is now not appropriate when the ridge supplies more than half of the residual variance.
+  Such a pair is now not appropriate when the ridge supplies more than a tenth of the residual variance.
   This applies to `xme_gaussian_*`, `ce_gaussian`, `cce_gaussian_*`, `di_gaussian_*`, `gc_gaussian_*` and `si_gaussian_*`; other pairs are unchanged.
 
 ## 3.0.1 (2026-11-30)

@@ -105,6 +105,18 @@ def test_a_noisy_copy_is_computed_and_does_not_depend_on_the_ridge(name):
     assert abs(_ridged(1e-10, value) - v) < 1e-3
 
 
+@pytest.mark.parametrize("noise,refused", [(3e-4, True), (3e-3, False)])
+def test_the_threshold_sits_between_these_noise_levels(noise, refused):
+    """At relative noise 3e-4 the ridge supplies about 0.2 of the residual
+    variance, above the limit of 0.1; at 3e-3 about 0.002."""
+    data = Data(_lagged_copy(6, noise=noise, T=1000), dim_order="ps")
+    if refused:
+        with pytest.raises(NotAppropriate, match="set by the ridge"):
+            SPIS["xme_k10"]().bivariate(data, i=0, j=1)
+    else:
+        assert np.isfinite(SPIS["xme_k10"]().bivariate(data, i=0, j=1))
+
+
 def test_a_copy_outside_the_window_is_computed():
     """xme_k10 conditions on x(t - 1), ..., x(t - 9): a copy at lag 10 is not in it."""
     data = Data(_lagged_copy(10), dim_order="ps")
@@ -122,8 +134,12 @@ def test_a_singular_conditioning_set_alone_is_not_refused():
     data = Data(X, dim_order="ps")
     v = SPIS["xme_k10"]().bivariate(data, i=0, j=1)
     assert np.isfinite(v)
+    # A value set by the ridge would move by about 2.3 nats. The two
+    # log-determinants each move by about 16 nats here, with condition numbers
+    # near 1e10 at ridge 1e-10, so their difference keeps about 1e-6 nats of
+    # rounding, which depends on the LAPACK build.
     assert abs(_ridged(1e-10, lambda: SPIS["xme_k10"]().bivariate(
-        Data(X, dim_order="ps"), i=0, j=1)) - v) < 1e-6
+        Data(X, dim_order="ps"), i=0, j=1)) - v) < 1e-3
     # A sinusoid predicts itself, so a sinusoidal target is refused.
     with pytest.raises(NotAppropriate, match="set by the ridge"):
         SPIS["cce_n-5"]().bivariate(data, i=1, j=0)
