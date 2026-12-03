@@ -2003,9 +2003,10 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     sample earlier (``|r| = 1`` to within the ridge); the ridge caps the value
     there but does not set it, so the pair is kept rather than refused. The
     ``kraskov`` estimate is the KSG nearest-neighbour estimator 1 [1]_ on
-    standardised series, with repeated values first broken by tiny fixed-seed jitter, so it is
-    deterministic. The ``kernel`` estimate counts neighbours in a box kernel,
-    as in JIDT [2]_, excluding the point itself. The ``kraskov`` estimate,
+    standardised series, with repeated values first broken by tiny
+    fixed-seed jitter, so it is deterministic. The ``kernel`` estimate counts
+    neighbours in a box kernel, as in JIDT [2]_, excluding the point itself.
+    The ``kraskov`` estimate,
     and the ``kernel`` estimate with a Theiler window, can fall slightly
     below zero for independent processes. A pair is not appropriate for the
     ``kernel`` estimate when every joint box is empty, as in short series,
