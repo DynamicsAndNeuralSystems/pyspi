@@ -7,6 +7,7 @@ Wilson's iteration cap must warn for itself, whichever SPI computed it, and
 the Calculator attributes the warning to that SPI however it is run.
 """
 
+import functools
 import warnings
 from pathlib import Path
 
@@ -32,17 +33,31 @@ def _converged_data():
     return Data(np.random.default_rng(0).standard_normal((4, 200)), dim_order="ps")
 
 
-def _wilson_config(tmp_path):
-    """The ``DirectedCoherence`` and nonparametric ``SpectralGrangerCausality`` entries of ``full``."""
+def _force_iteration_cap(monkeypatch):
+    """
+    Stop Wilson's iteration after one step, so every factorisation reaches the cap.
+
+    The nonparametric spectral GC factorises on a grid of at least ``8 T``
+    frequencies, where it converges for the Kuramoto fixture; the cap is
+    forced so that its warning can still be tested. It applies to calls in
+    this process only, so the checks that use it run serially.
+    """
+    monkeypatch.setattr(
+        spectral, "minimum_phase_decomposition",
+        functools.partial(spectral.minimum_phase_decomposition, max_iterations=1))
+
+
+def _wilson_config(tmp_path, spi="DirectedCoherence"):
+    """The ``DirectedCoherence`` or nonparametric ``SpectralGrangerCausality`` entries of ``full``."""
     full = yaml.safe_load(
         (Path(pyspi.__file__).parent / "configs" / "full.yaml").read_text())
     classes = full[".statistics.spectral"]
     sgc = dict(classes["SpectralGrangerCausality"])
     sgc["configs"] = [c for c in sgc["configs"] if c.get("method") == "nonparametric"]
     config = tmp_path / "wilson.yaml"
-    config.write_text(yaml.safe_dump({".statistics.spectral": {
-        "DirectedCoherence": classes["DirectedCoherence"],
-        "SpectralGrangerCausality": sgc}}))
+    entries = {"DirectedCoherence": classes["DirectedCoherence"],
+               "SpectralGrangerCausality": sgc}
+    config.write_text(yaml.safe_dump({".statistics.spectral": {spi: entries[spi]}}))
     return config
 
 
@@ -62,15 +77,7 @@ def _direct(caught):
     return [str(w.message) for w in caught if CAP in str(w.message)]
 
 
-@pytest.mark.parametrize("n_jobs", [1, 2])
-def test_every_wilson_spi_of_full_warns_when_the_factorisation_does_not_converge(
-        tmp_path, n_jobs):
-    calc = Calculator(dataset=_unconverged_data(), config=str(_wilson_config(tmp_path)))
-    expected = set(calc.spis)
-    assert len(expected) == 12
-    assert {s.split("_")[0] for s in expected} == {"dcoh", "sgc"}
-    assert all("parametric_" not in s or "nonparametric_" in s for s in expected)
-
+def _check_every_spi_warns(calc, expected, n_jobs):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         calc.compute(n_jobs=n_jobs, progress=False,
@@ -85,6 +92,28 @@ def test_every_wilson_spi_of_full_warns_when_the_factorisation_does_not_converge
             f'SPI "{spi}": RuntimeWarning: Wilson\'s spectral factorisation')
     # The values are kept: non-convergence is reported, not an error.
     assert not calc.errors
+
+
+@pytest.mark.parametrize("n_jobs", [1, 2])
+def test_every_directed_coherence_spi_of_full_warns_when_the_factorisation_does_not_converge(
+        tmp_path, n_jobs):
+    calc = Calculator(dataset=_unconverged_data(), config=str(_wilson_config(tmp_path)))
+    expected = set(calc.spis)
+    assert len(expected) == 6
+    assert {s.split("_")[0] for s in expected} == {"dcoh"}
+    _check_every_spi_warns(calc, expected, n_jobs)
+
+
+def test_every_spectral_gc_spi_of_full_warns_when_the_factorisation_does_not_converge(
+        tmp_path, monkeypatch):
+    _force_iteration_cap(monkeypatch)
+    calc = Calculator(dataset=_unconverged_data(),
+                      config=str(_wilson_config(tmp_path, "SpectralGrangerCausality")))
+    expected = set(calc.spis)
+    assert len(expected) == 6
+    assert {s.split("_")[0] for s in expected} == {"sgc"}
+    assert all("nonparametric_" in s for s in expected)
+    _check_every_spi_warns(calc, expected, 1)
 
 
 def test_the_warning_names_the_ordered_pairs_that_did_not_converge():
@@ -102,7 +131,8 @@ def test_the_warning_names_the_ordered_pairs_that_did_not_converge():
             "pairs: (0, 6), (4, 6), (6, 0), (6, 4).")
 
 
-def test_spectral_gc_counts_the_pairs_that_did_not_converge():
+def test_spectral_gc_counts_the_pairs_that_did_not_converge(monkeypatch):
+    _force_iteration_cap(monkeypatch)
     data = _unconverged_data()
     for statistic in ("mean", "max"):
         spi = spectral.SpectralGrangerCausality(statistic=statistic)
@@ -111,7 +141,7 @@ def test_spectral_gc_counts_the_pairs_that_did_not_converge():
             spi.multivariate(data)
         found = _direct(caught)
         assert len(found) == 1, (spi.identifier, found)
-        assert "did not converge for 2 of 21 pairs." in found[0]
+        assert "did not converge for 21 of 21 pairs." in found[0]
 
 
 def test_a_single_pair_warns_from_bivariate():
@@ -126,8 +156,9 @@ def test_a_single_pair_warns_from_bivariate():
     assert "for 1 of 1 ordered pairs: (6, 0)." in found[0]
 
 
-def test_a_converged_factorisation_gives_no_warning(tmp_path):
-    calc = Calculator(dataset=_converged_data(), config=str(_wilson_config(tmp_path)))
+@pytest.mark.parametrize("spi", ["DirectedCoherence", "SpectralGrangerCausality"])
+def test_a_converged_factorisation_gives_no_warning(tmp_path, spi):
+    calc = Calculator(dataset=_converged_data(), config=str(_wilson_config(tmp_path, spi)))
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         calc.compute(progress=False)
