@@ -113,6 +113,8 @@ def test_every_spectral_gc_spi_of_full_warns_when_the_factorisation_does_not_con
     assert len(expected) == 6
     assert {s.split("_")[0] for s in expected} == {"sgc"}
     assert all("nonparametric_" in s for s in expected)
+    # Serial only, as the forced cap does not reach worker processes; the
+    # directed coherence test above covers n_jobs=2.
     _check_every_spi_warns(calc, expected, 1)
 
 

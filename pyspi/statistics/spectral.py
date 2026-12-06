@@ -2146,8 +2146,8 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
     smallest power of two of at least ``8 T`` frequencies for ``T`` samples.
     The factor reproduces the spectrum only up to an error that falls with
     the grid, so a coarser grid gives values that depend on the order in
-    which the two series of a pair are factorised: for one series of
-    ``T = 120``, by up to 7e-4 on a grid of ``T`` frequencies, 1e-6 on ``8 T``
+    which the two series of a pair are factorised: for a pair of series of
+    ``T = 120`` samples, by up to 7e-4 on a grid of ``T`` frequencies, 1e-6 on ``8 T``
     and 4e-10 on ``32 T``. The ``max`` statistic, which reads the peaks of a sharply
     peaked spectrum, converges more slowly than ``mean``, and for a pair
     that is nearly a linear copy of one another the value is large and still
