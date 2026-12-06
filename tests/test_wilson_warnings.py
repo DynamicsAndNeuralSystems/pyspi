@@ -8,6 +8,7 @@ the Calculator attributes the warning to that SPI however it is run.
 """
 
 import functools
+import sys
 import warnings
 from pathlib import Path
 
@@ -25,7 +26,7 @@ CAP = "Wilson's spectral factorisation did not converge"
 
 
 def _unconverged_data():
-    """Seven Kuramoto oscillators: four ordered pairs reach Wilson's iteration cap."""
+    """Seven Kuramoto oscillators, whose factorisations are capped by ``_force_iteration_cap``."""
     return Data(data=str(FIXTURES / "kuramoto_M7_T100.npy"), dim_order="sp")
 
 
@@ -33,18 +34,38 @@ def _converged_data():
     return Data(np.random.default_rng(0).standard_normal((4, 200)), dim_order="ps")
 
 
-def _force_iteration_cap(monkeypatch):
+def _force_iteration_cap(monkeypatch, pairs=None):
     """
-    Stop Wilson's iteration after one step, so every factorisation reaches the cap.
+    Stop Wilson's iteration after one step, so a factorisation reaches the cap.
 
-    The nonparametric spectral GC factorises on a grid of at least ``8 T``
-    frequencies, where it converges for the Kuramoto fixture; the cap is
-    forced so that its warning can still be tested. It applies to calls in
-    this process only, so the checks that use it run serially.
+    Every SPI read off Wilson's factor factorises on a grid of at least
+    ``8 T`` frequencies, where it converges for the Kuramoto fixture; the cap
+    is forced so that its warning can still be tested. With ``pairs``, only
+    those ordered pairs of the directed spectral SPIs reach it. It applies to
+    this process and to workers forked from it, not to spawned ones.
     """
-    monkeypatch.setattr(
-        spectral, "minimum_phase_decomposition",
-        functools.partial(spectral.minimum_phase_decomposition, max_iterations=1))
+    capped = functools.partial(spectral.minimum_phase_decomposition, max_iterations=1)
+    if pairs is None:
+        monkeypatch.setattr(spectral, "minimum_phase_decomposition", capped)
+        return
+    decompose = spectral.minimum_phase_decomposition
+
+    def factor(conn):
+        spectral.minimum_phase_decomposition = capped if conn.pair in pairs else decompose
+        try:
+            return spectral._minimum_phase_factor(conn._expectation_cross_spectral_matrix())
+        finally:
+            spectral.minimum_phase_decomposition = decompose
+
+    factor = functools.cached_property(factor)
+    factor.__set_name__(spectral._FactoredConnectivity, "_minimum_phase_factor")
+    monkeypatch.setattr(spectral._FactoredConnectivity, "_minimum_phase_factor", factor)
+
+
+# The forced cap reaches worker processes only when they are forked, which
+# pyspi does on Linux (`_parallel.default_mp_context`).
+_PARALLEL = pytest.param(2, marks=pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="workers are forked on Linux only"))
 
 
 def _wilson_config(tmp_path, spi="DirectedCoherence"):
@@ -81,7 +102,7 @@ def _check_every_spi_warns(calc, expected, n_jobs):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         calc.compute(n_jobs=n_jobs, progress=False,
-                     mp_context="spawn" if n_jobs > 1 else None)
+                     mp_context="fork" if n_jobs > 1 else None)
 
     found = _relayed(caught)
     assert set(found) == expected
@@ -94,9 +115,10 @@ def _check_every_spi_warns(calc, expected, n_jobs):
     assert not calc.errors
 
 
-@pytest.mark.parametrize("n_jobs", [1, 2])
+@pytest.mark.parametrize("n_jobs", [1, _PARALLEL])
 def test_every_directed_coherence_spi_of_full_warns_when_the_factorisation_does_not_converge(
-        tmp_path, n_jobs):
+        tmp_path, monkeypatch, n_jobs):
+    _force_iteration_cap(monkeypatch)
     calc = Calculator(dataset=_unconverged_data(), config=str(_wilson_config(tmp_path)))
     expected = set(calc.spis)
     assert len(expected) == 6
@@ -104,8 +126,9 @@ def test_every_directed_coherence_spi_of_full_warns_when_the_factorisation_does_
     _check_every_spi_warns(calc, expected, n_jobs)
 
 
+@pytest.mark.parametrize("n_jobs", [1, _PARALLEL])
 def test_every_spectral_gc_spi_of_full_warns_when_the_factorisation_does_not_converge(
-        tmp_path, monkeypatch):
+        tmp_path, monkeypatch, n_jobs):
     _force_iteration_cap(monkeypatch)
     calc = Calculator(dataset=_unconverged_data(),
                       config=str(_wilson_config(tmp_path, "SpectralGrangerCausality")))
@@ -113,12 +136,11 @@ def test_every_spectral_gc_spi_of_full_warns_when_the_factorisation_does_not_con
     assert len(expected) == 6
     assert {s.split("_")[0] for s in expected} == {"sgc"}
     assert all("nonparametric_" in s for s in expected)
-    # Serial only, as the forced cap does not reach worker processes; the
-    # directed coherence test above covers n_jobs=2.
-    _check_every_spi_warns(calc, expected, 1)
+    _check_every_spi_warns(calc, expected, n_jobs)
 
 
-def test_the_warning_names_the_ordered_pairs_that_did_not_converge():
+def test_the_warning_names_the_ordered_pairs_that_did_not_converge(monkeypatch):
+    _force_iteration_cap(monkeypatch, pairs={(0, 6), (4, 6), (6, 0), (6, 4)})
     data = _unconverged_data()
     spis = [spectral.DirectedCoherence(), spectral.DirectedCoherence(statistic="max"),
             spectral.PartialDirectedCoherence(), spectral.DirectedTransferFunction()]
@@ -146,7 +168,8 @@ def test_spectral_gc_counts_the_pairs_that_did_not_converge(monkeypatch):
         assert "did not converge for 21 of 21 pairs." in found[0]
 
 
-def test_a_single_pair_warns_from_bivariate():
+def test_a_single_pair_warns_from_bivariate(monkeypatch):
+    _force_iteration_cap(monkeypatch, pairs={(6, 0)})
     data = _unconverged_data()
     spi = spectral.DirectedCoherence()
     with warnings.catch_warnings(record=True) as caught:

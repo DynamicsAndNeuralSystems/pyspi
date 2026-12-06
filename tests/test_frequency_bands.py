@@ -117,8 +117,9 @@ def test_spectral_gc_reads_fmin_zero_as_the_lowest_positive_frequency():
 @pytest.mark.parametrize("spi, detail", [
     # Grid step 1/T = 0.01 at T = 100: nothing in (0.101, 0.109).
     (spectral.CoherenceMagnitude(fmin=0.101, fmax=0.109), "no frequency of the series' grid"),
-    (spectral.DirectedCoherence(fmin=0.101, fmax=0.109), "no frequency of the series' grid"),
-    # Nonparametric spectral GC uses 1024 frequencies at T = 100: nothing in (0.0998, 0.1004).
+    # Directed coherence and nonparametric spectral GC use 1024 frequencies at
+    # T = 100: nothing in (0.0998, 0.1004).
+    (spectral.DirectedCoherence(fmin=0.0998, fmax=0.1004), "no frequency of the series' grid"),
     (spectral.SpectralGrangerCausality(fmin=0.0998, fmax=0.1004), "no frequency of the series' grid"),
     (spectral.PhaseLockingValue(fmin=0.101, fmax=0.109), "no frequency of the series' grid"),
     # At T = 100 these hold only 0 Hz and only fs / 2; longer series fill them.

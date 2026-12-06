@@ -32,6 +32,7 @@ corrupt baseline can never break collection of unrelated tests.
 | `test_estimator_contracts.py` | An SPI must compute the estimator it advertises, or refuse. Symbolic/KSG preconditions. |
 | `test_structural_traits.py` | Declared symmetry labels vs the baseline matrices of every SPI in `full` on all three fixtures; sign traits agree with `issigned()`; AEG process-order dependence. |
 | `test_sgc_grid.py` | Nonparametric spectral GC is equivariant to relabelling the processes within 1e-4 on its `8 T` frequency grid, and the grid is the smallest power of two of at least `8 T`. |
+| `test_directed_spectral_grid.py` | Directed coherence on its `8 T` frequency grid is within 5e-3 of its value on `128 T` (the `T` grid is not), and every pair shares one frequency array. |
 | `test_config_labels.py` | Every SPI in every bundled config carries one label from each axis of the fixed vocabulary in `CONTRIBUTING.md`, the same labels in every config, labels that agree with the class, the exact `timing`, `profile` and `inverted` sets, `strength` on every other SPI, and the refusals of two value kinds or a misplaced `inverted`. |
 | `test_undirected_pairs.py` | `Undirected.multivariate` evaluates each unordered pair once (call counts for a stub and for every bundled undirected SPI), mirrors values, codes and pair errors, raises when every pair fails, and matches the old both-orders loop bit for bit, including the SPIs that cache the opposite orientation. |
 

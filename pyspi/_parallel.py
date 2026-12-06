@@ -609,7 +609,8 @@ SCHEMA_VERSION = 1
 #   (also covers #247's refusals in the Gaussian conditional entropies).
 # 3.0.1.r2: Wilson's iteration for a pair solves its 2 x 2 steps in closed form
 #   (dcoh_* and sgc_nonparametric_* change by rounding only).
-COMPUTATION_VERSION = "3.0.1.r2"
+# 3.0.1.r3: the directed spectral SPIs (dcoh_*, ...) factorised on the same 8 T grid.
+COMPUTATION_VERSION = "3.0.1.r3"
 
 
 def read_manifest(checkpoint_dir: Path):
