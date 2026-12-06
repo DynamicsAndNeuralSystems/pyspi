@@ -13,6 +13,7 @@ import spectral_connectivity as sc
 from scipy import signal
 from scipy.fft import ifft
 from spectral_connectivity.connectivity import (
+    _complex_inner_product,
     _estimate_noise_covariance,
     _estimate_predictive_power,
     _estimate_transfer_function,
@@ -261,7 +262,7 @@ def _wilson_fft_samples(n_time_samples):
     return 1 << (_WILSON_GRID_FACTOR * n_time_samples - 1).bit_length()
 
 
-def _pairwise_spectral_granger(total_power, csm, pairs):
+def _pairwise_spectral_granger(total_power, pair_csm, pairs):
     """
     Spectral GC of each pair, ``F[..., f, target, source]``, NaN elsewhere.
 
@@ -270,16 +271,23 @@ def _pairwise_spectral_granger(total_power, csm, pairs):
     except that each pair is factorised by ``_minimum_phase_factor``.
     ``total_power`` is the power of every signal, ``(..., n_fft_samples,
     n_signals)``, and the result keeps its non-negative frequencies.
+    ``pair_csm(i, j)`` gives the ``2 x 2`` cross-spectral matrix of the pair
+    at every frequency, or None for a pair left NaN. It is asked for one pair
+    at a time, so the matrix of all signals, ``n_signals ** 2`` complex
+    values at every frequency of the grid, is never held.
     """
     non_neg = np.arange(total_power.shape[-2] // 2 + 1)
     total_power = np.take(total_power, non_neg, axis=-2)
-    shape = list(csm.shape)
-    shape[-3] = non_neg.size
-    predictive_power = np.full(shape, np.nan)
+    n_signals = total_power.shape[-1]
+    predictive_power = np.full(
+        total_power.shape + (n_signals,), np.nan)
     for pair in pairs:
+        csm = pair_csm(*pair)
+        if csm is None:
+            continue
         idx = np.array(pair)[:, np.newaxis]
         try:
-            factor = _minimum_phase_factor(csm[..., idx, idx.T])
+            factor = _minimum_phase_factor(csm)
             transfer = _estimate_transfer_function(factor)[..., non_neg, :, :]
             covariance = _remove_instantaneous_causality(
                 _estimate_noise_covariance(factor))
@@ -287,9 +295,25 @@ def _pairwise_spectral_granger(total_power, csm, pairs):
                 total_power[..., idx[:, 0]], covariance, transfer)
         except np.linalg.LinAlgError:
             predictive_power[..., idx, idx.T] = np.nan
-    diagonal = np.diag_indices(csm.shape[-1])
+    diagonal = np.diag_indices(n_signals)
     predictive_power[..., diagonal[0], diagonal[1]] = np.nan
     return predictive_power
+
+
+def _pair_cross_spectral_matrix(conn, i, j):
+    """
+    The ``2 x 2`` cross-spectral matrix of signals ``i`` and ``j`` of ``conn``.
+
+    ``conn._expectation_cross_spectral_matrix()[..., [i, j], :][..., [i, j]]``,
+    bit for bit, from the pair's Fourier coefficients alone: the backend forms
+    each entry as the product of two coefficients (an inner product over one
+    element) and then averages over tapers and trials, so the entries do not
+    depend on the other signals. The backend's matrix of all ``n`` signals
+    holds ``n ** 2`` entries per frequency and taper before the average.
+    """
+    coefficients = conn.fourier_coefficients[..., [i, j], np.newaxis]
+    return conn._expectation(_complex_inner_product(
+        coefficients, coefficients, dtype=conn._dtype))
 
 
 def _ensure_time_series_3d(z):
@@ -2442,7 +2466,12 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
         is run here on the pairs that can be factorised: a pair of linearly
         dependent series is left out and named in ``refused``, with the
         reason, before the backend reaches it (``_dependent_spectrum_error``).
-        ``log`` holds what the backend logged while factorising.
+        ``log`` holds what the backend logged while factorising. Each pair's
+        sub-matrix is formed from its Fourier coefficients when the pair is
+        reached (``_pair_cross_spectral_matrix``), with the same values, so
+        the matrix of all processes is never held: of the arrays with a cell
+        per pair of processes, only the result ``F``, real and on the
+        non-negative frequencies, is kept.
         """
         z = _ensure_time_series_3d(np.transpose(data.to_numpy(squeeze=True)))
         _require_tapers(z.shape[0], self._nw)
@@ -2450,16 +2479,19 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
                           time_halfbandwidth_product=self._nw,
                           n_fft_samples=_wilson_fft_samples(z.shape[0]))
         conn = sc.Connectivity.from_multitaper(m)
-        csm = conn._expectation_cross_spectral_matrix()
-        pairs, refused = [], {}
-        for i, j in itertools.combinations(range(data.n_processes), 2):
-            err = _dependent_spectrum_error(csm[..., [i, j], :][..., [i, j]], i, j)
+        refused = {}
+
+        def pair_csm(i, j):
+            csm = _pair_cross_spectral_matrix(conn, i, j)
+            err = _dependent_spectrum_error(csm, i, j)
             if err is None:
-                pairs.append((i, j))
-            else:
-                refused[(i, j)] = refused[(j, i)] = str(err)
+                return csm
+            refused[(i, j)] = refused[(j, i)] = str(err)
+            return None
+
+        pairs = list(itertools.combinations(range(data.n_processes), 2))
         with _collect_backend_log() as log:
-            F = _pairwise_spectral_granger(conn._power, csm, pairs)
+            F = _pairwise_spectral_granger(conn._power, pair_csm, pairs)
         return np.asarray(F), conn.frequencies, refused, tuple(log)
 
     def _parametric_gc(self, data):

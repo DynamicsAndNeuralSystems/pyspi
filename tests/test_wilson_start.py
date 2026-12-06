@@ -78,7 +78,8 @@ def test_spectral_gc_of_an_exact_spectrum_is_gewekes(A, Sigma):
     """
     H, S = _var1(A, Sigma, N_FFT)
     power = np.real(np.diagonal(S, axis1=-2, axis2=-1))[np.newaxis]
-    F = spectral._pairwise_spectral_granger(power, S[np.newaxis], [(0, 1)])[0]
+    F = spectral._pairwise_spectral_granger(
+        power, lambda i, j: S[np.newaxis], [(0, 1)])[0]
     # F[f, target, source]. The backend sets a GC of at most 0 to NaN.
     gc01, gc10 = np.nan_to_num(F[:, 1, 0]), np.nan_to_num(F[:, 0, 1])
     true01, true10 = _geweke(H, Sigma, S)
