@@ -13,6 +13,7 @@ import spectral_connectivity as sc
 from scipy import signal
 from scipy.fft import ifft
 from spectral_connectivity.connectivity import (
+    _complex_inner_product,
     _estimate_noise_covariance,
     _estimate_predictive_power,
     _estimate_transfer_function,
@@ -264,7 +265,7 @@ def _wilson_fft_samples(n_time_samples):
     return 1 << (_WILSON_GRID_FACTOR * n_time_samples - 1).bit_length()
 
 
-def _pairwise_spectral_granger(total_power, csm, pairs):
+def _pairwise_spectral_granger(total_power, pair_csm, pairs):
     """
     Spectral GC of each pair, ``F[..., f, target, source]``, NaN elsewhere.
 
@@ -273,16 +274,23 @@ def _pairwise_spectral_granger(total_power, csm, pairs):
     except that each pair is factorised by ``_minimum_phase_factor``.
     ``total_power`` is the power of every signal, ``(..., n_fft_samples,
     n_signals)``, and the result keeps its non-negative frequencies.
+    ``pair_csm(i, j)`` gives the ``2 x 2`` cross-spectral matrix of the pair
+    at every frequency, or None for a pair left NaN. It is asked for one pair
+    at a time, so the matrix of all signals, ``n_signals ** 2`` complex
+    values at every frequency of the grid, is never held.
     """
     non_neg = np.arange(total_power.shape[-2] // 2 + 1)
     total_power = np.take(total_power, non_neg, axis=-2)
-    shape = list(csm.shape)
-    shape[-3] = non_neg.size
-    predictive_power = np.full(shape, np.nan)
+    n_signals = total_power.shape[-1]
+    predictive_power = np.full(
+        total_power.shape + (n_signals,), np.nan)
     for pair in pairs:
+        csm = pair_csm(*pair)
+        if csm is None:
+            continue
         idx = np.array(pair)[:, np.newaxis]
         try:
-            factor = _minimum_phase_factor(csm[..., idx, idx.T])
+            factor = _minimum_phase_factor(csm)
             transfer = _estimate_transfer_function(factor)[..., non_neg, :, :]
             covariance = _remove_instantaneous_causality(
                 _estimate_noise_covariance(factor))
@@ -290,9 +298,25 @@ def _pairwise_spectral_granger(total_power, csm, pairs):
                 total_power[..., idx[:, 0]], covariance, transfer)
         except np.linalg.LinAlgError:
             predictive_power[..., idx, idx.T] = np.nan
-    diagonal = np.diag_indices(csm.shape[-1])
+    diagonal = np.diag_indices(n_signals)
     predictive_power[..., diagonal[0], diagonal[1]] = np.nan
     return predictive_power
+
+
+def _pair_cross_spectral_matrix(conn, i, j):
+    """
+    The ``2 x 2`` cross-spectral matrix of signals ``i`` and ``j`` of ``conn``.
+
+    ``conn._expectation_cross_spectral_matrix()[..., [i, j], :][..., [i, j]]``,
+    bit for bit, from the pair's Fourier coefficients alone: the backend forms
+    each entry as the product of two coefficients (an inner product over one
+    element) and then averages over tapers and trials, so the entries do not
+    depend on the other signals. The backend's matrix of all ``n`` signals
+    holds ``n ** 2`` entries per frequency and taper before the average.
+    """
+    coefficients = conn.fourier_coefficients[..., [i, j], np.newaxis]
+    return conn._expectation(_complex_inner_product(
+        coefficients, coefficients, dtype=conn._dtype))
 
 
 def _ensure_time_series_3d(z):
@@ -563,28 +587,85 @@ class NonparametricSpectral(Unsigned):
                                    what + step)
         return np.flatnonzero(keep)
 
-    def _band_statistic(self, spectra):
+    def _band_statistic(self, spectra, freq_id=None):
         """
         The band statistic of ``spectra[f, i, j]`` for each off-diagonal cell.
+
+        ``freq_id`` indexes the band's frequencies (all of them when None).
+        See ``_band_reduce``.
+        """
+        return self._band_reduce(spectra, freq_id)[0]
+
+    def _band_reduce(self, spectra, freq_id=None, prepare=None):
+        """
+        ``(adj, nan_fraction)``: the band statistic of each off-diagonal cell.
 
         The diagonal is NaN: several backend measures are NaN there at every
         frequency, and a NaN-ignoring statistic of an all-NaN column would
         warn on every call. An off-diagonal cell that is NaN at every in-band
         frequency is NaN for the same reason, without the statistic's
         warning.
+
+        ``freq_id`` indexes the band's frequencies (all of them when None).
+        The cells are reduced in blocks, each a copy of the band of at most
+        ``_BAND_BLOCK_VALUES`` values (``_band_blocks``), so no copy of the
+        whole band of every cell is made. ``prepare(block, rows, cols)``, if
+        given, changes a block in place before it is reduced.
+        ``nan_fraction[i, j]`` is the fraction of the band's values of cell
+        ``(i, j)`` that are NaN after ``prepare`` (0 on the diagonal).
+
+        The values are those of the statistic of all cells at once, bit for
+        bit: each cell's band is reduced as one contiguous column of a
+        Fortran-ordered array, as numpy laid out the copy of every cell, so
+        its sum does not depend on the other cells beside it.
         """
         n = spectra.shape[-1]
-        off = ~np.eye(n, dtype=bool)
-        cols = spectra[:, off]
-        has_value = ~np.all(np.isnan(cols), axis=0)
-        kept = self._statfn(cols[:, has_value], axis=0) if has_value.any() else None
-        adj = np.full((n, n), np.nan,
-                      dtype=float if kept is None else np.result_type(kept, float))
-        values = np.full(cols.shape[1], np.nan, dtype=adj.dtype)
-        if kept is not None:
-            values[has_value] = kept
-        adj[off] = values
-        return adj
+        n_band = spectra.shape[0] if freq_id is None else len(freq_id)
+        adj = None
+        nan_fraction = np.zeros((n, n))
+        for rows, cols, block in _band_blocks(spectra, freq_id, n_band):
+            if prepare is not None:
+                prepare(block, rows, cols)
+            missing = np.isnan(block)
+            nan_fraction[rows, cols] = missing.mean(axis=0)
+            has_value = ~np.all(missing, axis=0)
+            if not has_value.any():
+                continue
+            kept = self._statfn(np.asfortranarray(block[:, has_value]), axis=0)
+            if adj is None:
+                adj = np.full((n, n), np.nan, dtype=np.result_type(kept, float))
+            adj[rows[has_value], cols[has_value]] = kept
+        if adj is None:
+            adj = np.full((n, n), np.nan)
+        return adj, nan_fraction
+
+
+# The most values of a band's block of cells that ``_band_reduce`` copies
+# at once (8 MiB of float64), as a whole number of cells, at least one.
+_BAND_BLOCK_VALUES = 1 << 20
+
+
+def _band_block(spectra, freq_id, rows, cols):
+    """``spectra[freq_id][:, rows, cols]``, a new ``(n_band, n_cells)`` array."""
+    if freq_id is None:
+        return spectra[:, rows, cols]
+    return spectra[np.asarray(freq_id)[:, np.newaxis], rows, cols]
+
+
+def _band_blocks(spectra, freq_id, n_band):
+    """
+    ``(rows, cols, block)`` for blocks of the off-diagonal cells, in row-major order.
+
+    ``block`` is the band of the cells ``(rows[c], cols[c])``, a copy
+    (``_band_block``) of at most ``_BAND_BLOCK_VALUES`` values, or of one
+    cell where a cell's band is longer.
+    """
+    n = spectra.shape[-1]
+    rows, cols = np.nonzero(~np.eye(n, dtype=bool))
+    step = max(1, _BAND_BLOCK_VALUES // max(n_band, 1))
+    for start in range(0, rows.size, step):
+        r, c = rows[start:start + step], cols[start:start + step]
+        yield r, c, _band_block(spectra, freq_id, r, c)
 
 
 def _to_source_target(spi, adj):
@@ -671,17 +752,17 @@ class NonparametricSpectralMultivariate(NonparametricSpectral):
         adj_freq, freq = self._get_cache(data)
         freq_id = self._band(freq)
 
-        try:
-            adj = self._band_statistic(adj_freq[0, freq_id, :, :])
-        except IndexError:  # For phase slope index
-            adj = adj_freq[0]
-        except TypeError:  # For group delay
+        if isinstance(adj_freq, tuple):  # Group delay: (delay, slope, |r|).
             stat_id = [
                 i
                 for i, s in enumerate(["delay", "slope", "rvalue"])
                 if self._statistic == s
             ][0]
             adj = adj_freq[stat_id][0]
+        elif np.ndim(adj_freq) < 4:  # Phase slope index: already reduced.
+            adj = adj_freq[0]
+        else:
+            adj = self._band_statistic(adj_freq[0], freq_id)
         adj = _to_source_target(self, adj)
         np.fill_diagonal(adj, np.nan)
         M = data.n_processes
@@ -2455,7 +2536,12 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
         is run here on the pairs that can be factorised: a pair of linearly
         dependent series is left out and named in ``refused``, with the
         reason, before the backend reaches it (``_dependent_spectrum_error``).
-        ``log`` holds what the backend logged while factorising.
+        ``log`` holds what the backend logged while factorising. Each pair's
+        sub-matrix is formed from its Fourier coefficients when the pair is
+        reached (``_pair_cross_spectral_matrix``), with the same values, so
+        the matrix of all processes is never held: of the arrays with a cell
+        per pair of processes and frequency, only the result ``F``, real and
+        on the non-negative frequencies, is kept.
         """
         z = _ensure_time_series_3d(np.transpose(data.to_numpy(squeeze=True)))
         _require_tapers(z.shape[0], self._nw)
@@ -2463,16 +2549,19 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
                           time_halfbandwidth_product=self._nw,
                           n_fft_samples=_wilson_fft_samples(z.shape[0]))
         conn = sc.Connectivity.from_multitaper(m)
-        csm = conn._expectation_cross_spectral_matrix()
-        pairs, refused = [], {}
-        for i, j in itertools.combinations(range(data.n_processes), 2):
-            err = _dependent_spectrum_error(csm[..., [i, j], :][..., [i, j]], i, j)
+        refused = {}
+
+        def pair_csm(i, j):
+            csm = _pair_cross_spectral_matrix(conn, i, j)
+            err = _dependent_spectrum_error(csm, i, j)
             if err is None:
-                pairs.append((i, j))
-            else:
-                refused[(i, j)] = refused[(j, i)] = str(err)
+                return csm
+            refused[(i, j)] = refused[(j, i)] = str(err)
+            return None
+
+        pairs = list(itertools.combinations(range(data.n_processes), 2))
         with _collect_backend_log() as log:
-            F = _pairwise_spectral_granger(conn._power, csm, pairs)
+            F = _pairwise_spectral_granger(conn._power, pair_csm, pairs)
         return np.asarray(F), conn.frequencies, refused, tuple(log)
 
     def _parametric_gc(self, data):
@@ -2557,29 +2646,30 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
         # A non-finite value (nitime's parametric log ratio is unguarded, so
         # a zero denominator gives +/-Inf) is missing, like NaN: the
         # threshold, `ignore_nan` and the reasons below all see it.
-        spectra = F[0, freq_id, :, :]
-        spectra = np.where(np.isfinite(spectra), spectra, np.nan)
         M = data.n_processes
         dependent = np.zeros((M, M), dtype=bool)
         for i, j in refused:
             dependent[i, j] = True
-        if dependent.any():
+
+        def prepare(block, rows, cols):
+            block[~np.isfinite(block)] = np.nan
             # A refused pair has no spectrum; 0 in its place keeps it out of
             # the NaN-fraction test, and `fill_pairwise` then sets it NaN.
             # `dependent` is symmetric, so either orientation masks it.
-            spectra = np.where(dependent, 0.0, spectra)
+            block[:, dependent[rows, cols]] = 0.0
 
-        result = _to_source_target(self, self._band_statistic(spectra))
+        adj, nan_fraction = self._band_reduce(F[0], freq_id, prepare)
+        result = _to_source_target(self, adj)
 
         # Oriented as the values it masks, so it blanks the cell and not
         # its mirror.
-        nan_pct = _to_source_target(self, np.isnan(spectra).mean(axis=0))
+        nan_pct = _to_source_target(self, nan_fraction)
         np.fill_diagonal(nan_pct, 0.0)
 
         # A cell that is NaN and not refused for its pair takes its reason
         # from the non-finite frequencies of its spectrum.
         reasons = dict(refused)
-        n_band = spectra.shape[0]
+        n_band = len(freq_id)
         result[nan_pct > self.nan_threshold] = np.nan
         for i, j in zip(*np.nonzero(np.isnan(result))):
             if i == j or (i, j) in reasons:

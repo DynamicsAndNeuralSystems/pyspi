@@ -12,7 +12,7 @@
   `fmin = 0` now leaves out positive frequencies of the nonparametric grid only above 8192 samples (it was 1e5).
   The parametric method is unchanged; the other Wilson-based SPIs moved to the same grid, below.
   The finer grid makes `sgc_nonparametric_*` about 8 times slower (1.9 s to 16 s for 20 processes × 1000 samples, paid once for all six SPIs).
-  Its peak memory grows with the grid and with the square of the number of processes (0.5 GB to 3.1 GB for 60 processes × 1000 samples).
+  With the memory change under Changed, its peak memory for 60 processes × 1000 samples is 0.4 GB (0.5 GB on the old grid).
   `COMPUTATION_VERSION` is 3.0.1.r1, so a checkpoint written by 3.0.1 does not resume under it.
 - **Directed coherence (`dcoh_*`) and the other directed spectral SPIs (`pdcoh`, `gpdcoh`, `dtf`, `ddtf`) were read off a factor computed on a grid of `T` frequencies**, so they carried the same discretisation error as spectral GC above.
   Against a grid of `128 T` the `mean` statistic was off by up to 0.02 on the `var1` and `cml` fixtures and 0.44 on the nearly synchronised `kuramoto` fixture, and `max` by up to 0.16 and 0.54.
@@ -34,6 +34,12 @@
 - **Wilson's spectral factorisation of a pair is about four times faster**, and with it `dcoh_*` (and the other directed spectral measures) and `sgc_nonparametric_*`.
   pyspi now runs spectral_connectivity's iteration itself for a pair, with the same start, steps and convergence test, but with each step's 2 × 2 linear solves written out instead of passed to LAPACK one frequency at a time.
   Values change only by rounding (by at most 1e-12 on the test fixtures), and `COMPUTATION_VERSION` is 3.0.1.r2.
+- **Nonparametric spectral GC (`sgc_nonparametric_*`) no longer holds the cross-spectral matrix of all processes.**
+  Each pair's 2 × 2 cross-spectral matrix is now formed from the pair's own Fourier coefficients when the pair is factorised, instead of being read from a matrix of every pair at every frequency and taper.
+  The band statistic of every multitaper spectral SPI now reduces the cells in blocks instead of copying the band of all of them several times.
+  Peak memory for one SPI falls from 0.55 GB to 0.24 GB for 20 processes × 1000 samples, from 3.1 GB to 0.4 GB for 60 × 1000, and from 3.3 GB to 0.6 GB for 30 × 3000.
+  What still grows with the square of the number of processes is the cached result, real and on the non-negative frequencies (0.11 GB for 60 × 1000).
+  Values are unchanged, bit for bit, so `COMPUTATION_VERSION` is unchanged.
 
 ## 3.0.1 (2026-11-30)
 
