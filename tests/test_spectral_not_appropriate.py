@@ -27,7 +27,8 @@ CASES = [
      "holds only the real-valued bins"),
     ("spectral", "DirectedCoherence", dict(fmin=0.101, fmax=0.109), 100,
      "holds no frequency of the series' grid"),
-    ("spectral", "SpectralGrangerCausality", dict(fmin=0.101, fmax=0.109), 100,
+    # 1024 frequencies at T = 100: nothing in (0.0998, 0.1004).
+    ("spectral", "SpectralGrangerCausality", dict(fmin=0.0998, fmax=0.1004), 100,
      "holds no frequency of the series' grid"),
     ("spectral", "GroupDelay", dict(statistic="delay", fmin=0.495, fmax=0.5), 100,
      "holds only the real-valued bins"),

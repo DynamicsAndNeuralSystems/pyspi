@@ -164,6 +164,21 @@ def _minimum_phase_factor(csm):
     return root @ minimum_phase_decomposition(whitened)
 
 
+# Wilson's iteration factorises the spectrum on a finite frequency grid, and
+# its factor reproduces the cross-spectral matrix only up to an error that falls
+# with the grid: about 2e-2 (relative) on a grid of ``T`` points, 3.5e-6 on 8 T
+# (rounded up to a power of two), 3e-9 on 32 T, for a record of T = 120 samples.
+# On the coarse grid the Granger value of a pair differs with the order the two
+# series are factorised in (by up to 7e-4), so the SPI was not exactly
+# equivariant to relabelling the processes.
+_WILSON_GRID_FACTOR = 8
+
+
+def _wilson_fft_samples(n_time_samples):
+    """The frequency grid, a power of two of at least ``8 T`` points, for a record of ``T``."""
+    return 1 << (_WILSON_GRID_FACTOR * n_time_samples - 1).bit_length()
+
+
 def _pairwise_spectral_granger(total_power, csm, pairs):
     """
     Spectral GC of each pair, ``F[..., f, target, source]``, NaN elsewhere.
@@ -1956,7 +1971,8 @@ class GroupDelay(NonparametricSpectralMultivariate, Directed):
 
 # Spectral GC is undefined at 0 Hz, so a band given from fmin = 0 starts at
 # fs / _SGC_EDGE_DIVISOR, 1e-5 cycles per sample: above 0 Hz and below the
-# first positive frequency of either method's grid on up to 1e5 samples. A
+# first positive frequency of the parametric grid, and of the nonparametric grid
+# on up to 8192 samples (see ``_wilson_fft_samples``). A
 # division, so that the edge is the double nearest fs / 1e5 (1e-05 at fs = 1).
 _SGC_EDGE_DIVISOR = 100_000
 
@@ -2126,7 +2142,16 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
 
     With ``method='nonparametric'`` the spectral factors come from Wilson's
     factorisation of the pair's multitaper spectral matrix [2]_ (the backend's
-    ``pairwise_spectral_granger_prediction``). With ``'parametric'`` a VAR is
+    ``pairwise_spectral_granger_prediction``), evaluated on a grid of the
+    smallest power of two of at least ``8 T`` frequencies for ``T`` samples.
+    The factor reproduces the spectrum only up to an error that falls with
+    the grid, so a coarser grid gives values that depend on the order in
+    which the two series of a pair are factorised: for a pair of series of
+    ``T = 120`` samples, by up to 7e-4 on a grid of ``T`` frequencies, 1e-6 on ``8 T``
+    and 4e-10 on ``32 T``. The ``max`` statistic, which reads the peaks of a sharply
+    peaked spectrum, converges more slowly than ``mean``, and for a pair
+    that is nearly a linear copy of one another the value is large and still
+    set by the grid. With ``'parametric'`` a VAR is
     fitted to each pair by Yule-Walker (Whittle's recursion, as nitime's
     ``fit_model`` but with the autocovariance taken about the mean and
     normalised by ``T``, so the fitted model is stable) and evaluated by
@@ -2144,9 +2169,10 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
     identifier names (``_fmin-1e-05`` at ``fs = 1``). The edge is a fixed
     fraction of ``fs``, so rescaling ``fs`` with the band gives the same
     value; it leaves out 0 Hz and, on a series of at most 1e5 samples, no
-    other frequency of either method's grid. On a longer series of the
-    nonparametric method it also leaves out the positive frequencies below
-    ``fs / 1e5`` (10 of them at 1e6 samples).
+    other frequency of the parametric grid, and none of the nonparametric
+    grid up to 8192 samples. On a longer series of the nonparametric method
+    it also leaves out the positive frequencies below ``fs / 1e5`` (1 of them
+    at 8193 samples, 83 at 1e6).
 
     A pair of linearly dependent series has no spectral factor or no VAR
     fit and raises ``NotAppropriate``, which the Calculator records as NaN
@@ -2339,7 +2365,8 @@ class SpectralGrangerCausality(NonparametricSpectralMultivariate, Directed, Unsi
         z = _ensure_time_series_3d(np.transpose(data.to_numpy(squeeze=True)))
         _require_tapers(z.shape[0], self._nw)
         m = sc.Multitaper(z, sampling_frequency=self._fs,
-                          time_halfbandwidth_product=self._nw)
+                          time_halfbandwidth_product=self._nw,
+                          n_fft_samples=_wilson_fft_samples(z.shape[0]))
         conn = sc.Connectivity.from_multitaper(m)
         csm = conn._expectation_cross_spectral_matrix()
         pairs, refused = [], {}
