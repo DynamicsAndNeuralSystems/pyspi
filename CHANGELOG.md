@@ -21,6 +21,12 @@
   `mi_gaussian` and `tlmi_gaussian` are unchanged: for an exact linear copy they still return their bound of about 8.86 nats, which the ridge caps but does not set.
   Their docstrings now say what a value at that bound means.
 
+### Changed
+
+- **Wilson's spectral factorisation of a pair is about four times faster**, and with it `dcoh_*` (and the other directed spectral measures) and `sgc_nonparametric_*`.
+  pyspi now runs spectral_connectivity's iteration itself for a pair, with the same start, steps and convergence test, but with each step's 2 × 2 linear solves written out instead of passed to LAPACK one frequency at a time.
+  Values change only by rounding (by at most 1e-12 on the test fixtures), and `COMPUTATION_VERSION` is 3.0.1.r2.
+
 ## 3.0.1 (2026-11-30)
 
 A patch release.

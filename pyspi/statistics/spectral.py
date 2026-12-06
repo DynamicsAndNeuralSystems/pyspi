@@ -19,7 +19,12 @@ from spectral_connectivity.connectivity import (
     _remove_instantaneous_causality,
 )
 from spectral_connectivity.minimum_phase_decomposition import (
-    minimum_phase_decomposition,
+    _check_convergence,
+    _get_causal_signal,
+    _get_initial_conditions,
+)
+from spectral_connectivity.minimum_phase_decomposition import (
+    minimum_phase_decomposition as _backend_minimum_phase_decomposition,
 )
 from spectral_connectivity.transforms import prepare_time_series
 
@@ -133,6 +138,81 @@ def _dependent_spectrum_error(csm, i, j):
         of="their zero-lag covariance")
 
 
+# The backend's logger. Wilson's iteration below logs its iteration cap here,
+# with the backend's message, so that ``_collect_backend_log`` and any handler
+# a user attached see the same record whichever implementation ran.
+_WILSON_LOGGER = logging.getLogger("spectral_connectivity.minimum_phase_decomposition")
+
+
+def _linear_predictor_2x2(factor, csm):
+    """
+    ``G^-1 S G^-H + I`` for a stack of ``2 x 2`` matrices, the inverse written out.
+
+    The update of each step of Wilson's iteration, as the backend's
+    ``_get_linear_predictor`` computes it (``G^-1 (G^-1 S)^H``, which equals
+    ``G^-1 S G^-H`` for a Hermitian ``S``), but with ``G^-1 = adj(G) / det(G)``
+    in place of two calls to ``np.linalg.solve``. Those solve one ``2 x 2``
+    system per frequency through LAPACK, whose cost per system was about
+    three quarters of the time of a pair's factorisation. Raises
+    ``LinAlgError`` where ``solve`` does: for a factor with a zero
+    determinant at some frequency.
+    """
+    a, b = factor[..., 0, 0], factor[..., 0, 1]
+    c, d = factor[..., 1, 0], factor[..., 1, 1]
+    det = a * d - b * c
+    if np.any(det == 0):
+        raise np.linalg.LinAlgError("Singular matrix")
+    r = 1 / det
+    s00, s01, s10, s11 = csm[..., 0, 0], csm[..., 0, 1], csm[..., 1, 0], csm[..., 1, 1]
+    # Y = G^-1 S
+    y00 = (d * s00 - b * s10) * r
+    y01 = (d * s01 - b * s11) * r
+    y10 = (a * s10 - c * s00) * r
+    y11 = (a * s11 - c * s01) * r
+    # G^-1 Y^H
+    h00, h01, h10, h11 = y00.conj(), y10.conj(), y01.conj(), y11.conj()
+    out = np.empty(np.broadcast_shapes(factor.shape, csm.shape), dtype=complex)
+    out[..., 0, 0] = (d * h00 - b * h10) * r + 1
+    out[..., 0, 1] = (d * h01 - b * h11) * r
+    out[..., 1, 0] = (a * h10 - c * h00) * r
+    out[..., 1, 1] = (a * h11 - c * h01) * r + 1
+    return out
+
+
+def minimum_phase_decomposition(cross_spectral_matrix, tolerance=1e-8,
+                                max_iterations=60):
+    """
+    Wilson's minimum-phase factor, as spectral_connectivity 2.x computes it.
+
+    The backend's ``minimum_phase_decomposition``, with the same start, steps,
+    convergence test, iteration cap and log message, for a stack of ``2 x 2``
+    spectral matrices (every factorisation pyspi makes is of a pair), except
+    that each step's update is ``_linear_predictor_2x2``. The factor then
+    agrees with the backend's to rounding, and the factorisation takes about a
+    quarter of the time. Any other size is passed to the backend.
+    """
+    if cross_spectral_matrix.shape[-2:] != (2, 2):
+        return _backend_minimum_phase_decomposition(
+            cross_spectral_matrix, tolerance=tolerance,
+            max_iterations=max_iterations)
+    is_converged = np.zeros(cross_spectral_matrix.shape[0], dtype=bool)
+    factor = np.zeros(cross_spectral_matrix.shape)
+    factor[...] = _get_initial_conditions(cross_spectral_matrix)
+    for _ in range(max_iterations):
+        old = factor.copy()
+        factor = factor @ _get_causal_signal(
+            _linear_predictor_2x2(factor, cross_spectral_matrix))
+        # If already converged at a time point, don't change.
+        factor[is_converged, ...] = old[is_converged, ...]
+        is_converged = _check_convergence(factor, old, tolerance)
+        if np.all(is_converged):
+            return factor
+    _WILSON_LOGGER.warning(
+        f"{_WILSON_ITERATION_CAP}. {is_converged.sum()} of "
+        f"{len(is_converged)} converged")
+    return factor
+
+
 def _minimum_phase_factor(csm):
     """
     Wilson's minimum-phase factor ``G`` of ``csm``, with ``G G^H = csm``.
@@ -148,7 +228,9 @@ def _minimum_phase_factor(csm):
     varying series whose innovations are correlated at lag zero.
 
     Here ``U`` is the upper-triangular square root, the Cholesky factor of
-    ``R0`` with the order of the signals reversed. The backend factorises
+    ``R0`` with the order of the signals reversed. The backend's iteration
+    (``minimum_phase_decomposition``, which for a pair is pyspi's copy of it
+    with each step's ``2 x 2`` solves written out) factorises
     ``U^-1 csm U^-T``, whose zero-lag covariance is the identity, so its own
     start is the identity, and the factor is multiplied back by ``U``. Each
     iterate is then ``U`` times the backend's, the trajectory of Wilson's
