@@ -313,7 +313,7 @@ def test_conditional_entropy_is_directed():
         assert "undirected" not in spi.labels
 
 
-def test_wilson_non_convergence_is_reported_not_swallowed():
+def test_wilson_non_convergence_is_reported_not_swallowed(monkeypatch):
     """A failed spectral factorisation must reach the caller's warnings.
 
     Wilson's algorithm is iterative and, on hitting its iteration cap, reports
@@ -323,14 +323,21 @@ def test_wilson_non_convergence_is_reported_not_swallowed():
     GC) is built from that factor.
 
     pyspi collects per-SPI diagnostics from the ``warnings`` channel only, so
-    ``statistics/spectral.py`` bridges the log message into a warning. The
-    bundled ``kuramoto_M7_T100`` fixture triggers it.
+    ``statistics/spectral.py`` bridges the log message into a warning. On the
+    ``8 T`` frequency grid Wilson's iteration converges for the bundled
+    ``kuramoto_M7_T100`` fixture, so the cap is forced at one step.
     """
+    import functools
     import os
     import warnings
 
     from pyspi.data import Data
+    from pyspi.statistics import spectral
     from pyspi.statistics.spectral import DirectedCoherence
+
+    monkeypatch.setattr(
+        spectral, "minimum_phase_decomposition",
+        functools.partial(spectral.minimum_phase_decomposition, max_iterations=1))
 
     fixture = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "data", "fixtures", "kuramoto_M7_T100.npy")

@@ -10,10 +10,18 @@
   The new values are the ones nearer a finer grid: against a grid of 16384 frequencies the error of `mean` on `var1` falls from 9e-3 to 8e-4, and of `max` from 0.55 to 0.02.
   Pairs that were NaN because the factorisation did not converge on the coarse grid are now finite.
   `fmin = 0` now leaves out positive frequencies of the nonparametric grid only above 8192 samples (it was 1e5).
-  The parametric method and the other Wilson-based SPIs (`dcoh_*`, `pdcoh_*`, ...) are unchanged.
+  The parametric method is unchanged; the other Wilson-based SPIs moved to the same grid, below.
   The finer grid makes `sgc_nonparametric_*` about 8 times slower (1.9 s to 16 s for 20 processes × 1000 samples, paid once for all six SPIs).
   Its peak memory grows with the grid and with the square of the number of processes (0.5 GB to 3.1 GB for 60 processes × 1000 samples).
   `COMPUTATION_VERSION` is 3.0.1.r1, so a checkpoint written by 3.0.1 does not resume under it.
+- **Directed coherence (`dcoh_*`) and the other directed spectral SPIs (`pdcoh`, `gpdcoh`, `dtf`, `ddtf`) were read off a factor computed on a grid of `T` frequencies**, so they carried the same discretisation error as spectral GC above.
+  Against a grid of `128 T` the `mean` statistic was off by up to 0.02 on the `var1` and `cml` fixtures and 0.44 on the nearly synchronised `kuramoto` fixture, and `max` by up to 0.16 and 0.54.
+  Each pair is now factorised on the smallest power of two of at least `8 T` frequencies, where those errors are at most 8e-4 for `mean`, and 3e-3 for `max` on `var1` and `cml`; `max` on `kuramoto` is still 0.07 off.
+  The baselines of `dcoh_*` change by up to 0.03 (`mean`) and 0.18 (`max`) on `var1` and `cml`, and up to 0.72 and 0.81 on `kuramoto`.
+  The bands where `dcoh` holds no frequency of the grid move with it: at `T = 100`, (0.101, 0.109) now holds frequencies and (0.0998, 0.1004) none.
+  On the finer grid Wilson's iteration converges for the `kuramoto` fixture, whose `dcoh` warned for 4 of 42 ordered pairs before.
+  The finer grid makes the directed spectral SPIs about 7.5 times slower (4.4 s to 34 s for the six `dcoh_*` SPIs on 40 processes × 1000 samples, which share one factorisation per ordered pair), and their peak memory grows with the grid and with the number of ordered pairs (228 MB to 682 MB there).
+  `COMPUTATION_VERSION` is 3.0.1.r3.
 - **Gaussian conditional entropies took values set by the ridge, not by the data, when the target is a linear function of what it is conditioned on**: a target that is an exact or nearly exact lagged copy of a source sample in the conditioning window, or a series that its own past predicts exactly.
   The residual variance is then the ridge's (1e-8 of the variance), so `xme_gaussian_*` gave about −7.4, `cce_gaussian_*` −28 to −37, `di_gaussian_*` 35 to 44, and `gc_gaussian_*` and `si_gaussian_*` about 8.7, all recorded as successful.
   Such a pair is now not appropriate when the ridge supplies more than a tenth of the residual variance.

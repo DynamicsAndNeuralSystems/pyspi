@@ -69,7 +69,8 @@ def test_bivariate_band_statistic_covers_the_closed_band(cls_name, measure,
 
     reduce = {"mean": np.mean, "max": np.max}[statistic]
     for src, tgt in ((0, 1), (1, 0)):
-        m = sc.Multitaper(X[[src, tgt]].T[:, np.newaxis, :], sampling_frequency=1)
+        m = sc.Multitaper(X[[src, tgt]].T[:, np.newaxis, :], sampling_frequency=1,
+                          n_fft_samples=spectral._wilson_fft_samples(X.shape[1]))
         conn = PyspiFactor.from_multitaper(m)
         spectrum = getattr(conn, measure)()[0, :, 1, 0]      # [target, source]
         f = conn.frequencies

@@ -252,7 +252,10 @@ def _minimum_phase_factor(csm):
 # (rounded up to a power of two), 3e-9 on 32 T, for a record of T = 120 samples.
 # On the coarse grid the Granger value of a pair differs with the order the two
 # series are factorised in (by up to 7e-4), so the SPI was not exactly
-# equivariant to relabelling the processes.
+# equivariant to relabelling the processes. The directed measures of
+# ``NonparametricSpectralBivariate`` read the same factor, so they use the same
+# grid: on a grid of ``T`` points ``dcoh``'s band mean was off by about 0.02 on
+# the drift fixtures, and by 0.44 for nearly synchronised series (against 128 T).
 _WILSON_GRID_FACTOR = 8
 
 
@@ -787,8 +790,12 @@ class NonparametricSpectralBivariate(NonparametricSpectral):
 
     The directed spectral measures (DC, PDC, gPDC, DTF, dDTF) need the pair's
     transfer function ``H(f)``, obtained by Wilson's factorisation of the
-    pair's spectral matrix. It is computed once per ``(fs, NW, i, j)`` and
-    shared by every subclass. The measures are evaluated pair by pair, so they
+    pair's spectral matrix, on a grid of the smallest power of two of at
+    least ``8 T`` frequencies for ``T`` samples, as for the nonparametric
+    ``SpectralGrangerCausality`` (see ``_wilson_fft_samples``): Wilson's
+    factor reproduces the spectrum only up to an error that falls with the
+    grid. It is computed once per ``(fs, NW, i, j)`` and shared by every
+    subclass. The measures are evaluated pair by pair, so they
     are bivariate, not conditioned on the other processes. Where Wilson's
     algorithm reaches its iteration cap, the values come from the unconverged
     factor, and every SPI that reads it warns, naming the ordered pairs. A
@@ -838,9 +845,14 @@ class NonparametricSpectralBivariate(NonparametricSpectral):
             m = sc.Multitaper(
                 z, sampling_frequency=self._fs,
                 time_halfbandwidth_product=self._nw,
-                tapers=_whole_record_tapers(z.shape[0], self._fs, self._nw))
+                tapers=_whole_record_tapers(z.shape[0], self._fs, self._nw),
+                n_fft_samples=_wilson_fft_samples(z.shape[0]))
             conn = _FactoredConnectivity.from_multitaper(m)
             conn.pair = (i, j)
+            # Every pair at (fs, NW) has the same grid: hold one copy of it.
+            grids = data.__dict__.setdefault("_spectral_bv_frequencies", {})
+            conn._frequencies = grids.setdefault((self._fs, self._nw),
+                                                 conn._frequencies)
             conns[conn_key] = conn
 
         # `_recompute` replaces a backend measure outright, not only when the
@@ -1381,8 +1393,9 @@ class DirectedCoherence(NonparametricSpectralBivariate, Directed):
     ``DC_ij(f) = sqrt(sigma_jj) |H_ij(f)| / sqrt(sum_k sigma_kk |H_ik(f)|^2)``
     in the literature's ``[target i, source j]`` notation, where ``H`` is the
     transfer function from Wilson's factorisation of the pair's multitaper
-    spectral matrix and ``sigma_kk`` the innovation variance of process
-    ``k``; then the band statistic. ``A[i, j]`` is the flow from row ``i``
+    spectral matrix, on a grid of at least ``8 T`` frequencies (see
+    ``NonparametricSpectralBivariate``), and ``sigma_kk`` the innovation
+    variance of process ``k``; then the band statistic. ``A[i, j]`` is the flow from row ``i``
     (source) to column ``j`` (target). Directed and unsigned, in [0, 1], with
     ``sum_j DC_ij^2 = 1`` by construction.
 
