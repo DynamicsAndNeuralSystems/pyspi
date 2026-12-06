@@ -12,7 +12,7 @@
   `fmin = 0` now leaves out positive frequencies of the nonparametric grid only above 8192 samples (it was 1e5).
   The parametric method and the other Wilson-based SPIs (`dcoh_*`, `pdcoh_*`, ...) are unchanged.
   The finer grid makes `sgc_nonparametric_*` about 8 times slower (1.9 s to 16 s for 20 processes × 1000 samples, paid once for all six SPIs).
-  Its peak memory grows with the grid (0.5 GB to 0.8 GB for 60 processes × 1000 samples; see Changed).
+  With the memory change under Changed, its peak memory for 60 processes × 1000 samples is 0.4 GB (0.5 GB on the old grid).
   `COMPUTATION_VERSION` is 3.0.1.r1, so a checkpoint written by 3.0.1 does not resume under it.
 - **Gaussian conditional entropies took values set by the ridge, not by the data, when the target is a linear function of what it is conditioned on**: a target that is an exact or nearly exact lagged copy of a source sample in the conditioning window, or a series that its own past predicts exactly.
   The residual variance is then the ridge's (1e-8 of the variance), so `xme_gaussian_*` gave about −7.4, `cce_gaussian_*` −28 to −37, `di_gaussian_*` 35 to 44, and `gc_gaussian_*` and `si_gaussian_*` about 8.7, all recorded as successful.
@@ -28,8 +28,9 @@
   Values change only by rounding (by at most 1e-12 on the test fixtures), and `COMPUTATION_VERSION` is 3.0.1.r2.
 - **Nonparametric spectral GC (`sgc_nonparametric_*`) no longer holds the cross-spectral matrix of all processes.**
   Each pair's 2 × 2 cross-spectral matrix is now formed from the pair's own Fourier coefficients when the pair is factorised, instead of being read from a matrix of every pair at every frequency and taper.
-  Peak memory for one SPI falls from 0.55 GB to 0.25 GB for 20 processes × 1000 samples, and from 3.1 GB to 0.8 GB for 60 × 1000.
-  What still grows with the square of the number of processes is the result, real and on the non-negative frequencies, and the band statistic's copies of it.
+  The band statistic of every multitaper spectral SPI now reduces the cells in blocks instead of copying the band of all of them several times.
+  Peak memory for one SPI falls from 0.55 GB to 0.24 GB for 20 processes × 1000 samples, from 3.1 GB to 0.4 GB for 60 × 1000, and from 3.3 GB to 0.6 GB for 30 × 3000.
+  What still grows with the square of the number of processes is the cached result, real and on the non-negative frequencies (0.11 GB for 60 × 1000).
   Values are unchanged, bit for bit, so `COMPUTATION_VERSION` is unchanged.
 
 ## 3.0.1 (2026-11-30)
