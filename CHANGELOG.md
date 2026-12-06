@@ -4,6 +4,16 @@
 
 ### Fixed
 
+- **Nonparametric spectral GC (`sgc_nonparametric_*`) depended on the order in which the two series of a pair were factorised**, by up to 7e-4 at `T = 120`, so it was not exactly equivariant to relabelling the processes.
+  Wilson's factor reproduces the spectrum only up to an error that falls with the frequency grid, which was `T` points (2e-2 relative at `T = 120`); it is now the smallest power of two of at least `8 T` (3.5e-6 at `T = 120`).
+  Values change, and not only in the last digits at `T = 100`: on the `var1` and `cml` fixtures by up to 0.02 for the `mean` statistic and up to 0.5 and 1.0 for `max`, and on the nearly synchronised `kuramoto` fixture by up to 1.0 and 6.5.
+  The new values are the ones nearer a finer grid: against a grid of 16384 frequencies the error of `mean` on `var1` falls from 9e-3 to 8e-4, and of `max` from 0.55 to 0.02.
+  Pairs that were NaN because the factorisation did not converge on the coarse grid are now finite.
+  `fmin = 0` now leaves out positive frequencies of the nonparametric grid only above 8192 samples (it was 1e5).
+  The parametric method and the other Wilson-based SPIs (`dcoh_*`, `pdcoh_*`, ...) are unchanged.
+  The finer grid makes `sgc_nonparametric_*` about 8 times slower (1.9 s to 16 s for 20 processes × 1000 samples, paid once for all six SPIs).
+  Its peak memory grows with the grid and with the square of the number of processes (0.5 GB to 3.1 GB for 60 processes × 1000 samples).
+  `COMPUTATION_VERSION` is 3.0.1.r1, so a checkpoint written by 3.0.1 does not resume under it.
 - **Gaussian conditional entropies took values set by the ridge, not by the data, when the target is a linear function of what it is conditioned on**: a target that is an exact or nearly exact lagged copy of a source sample in the conditioning window, or a series that its own past predicts exactly.
   The residual variance is then the ridge's (1e-8 of the variance), so `xme_gaussian_*` gave about −7.4, `cce_gaussian_*` −28 to −37, `di_gaussian_*` 35 to 44, and `gc_gaussian_*` and `si_gaussian_*` about 8.7, all recorded as successful.
   Such a pair is now not appropriate when the ridge supplies more than a tenth of the residual variance.
@@ -15,7 +25,7 @@
 
 - **Wilson's spectral factorisation of a pair is about four times faster**, and with it `dcoh_*` (and the other directed spectral measures) and `sgc_nonparametric_*`.
   pyspi now runs spectral_connectivity's iteration itself for a pair, with the same start, steps and convergence test, but with each step's 2 × 2 linear solves written out instead of passed to LAPACK one frequency at a time.
-  Values change only by rounding (by at most 1e-12 on the test fixtures), and `COMPUTATION_VERSION` is 3.0.1.r1.
+  Values change only by rounding (by at most 1e-12 on the test fixtures), and `COMPUTATION_VERSION` is 3.0.1.r2.
 
 ## 3.0.1 (2026-11-30)
 
