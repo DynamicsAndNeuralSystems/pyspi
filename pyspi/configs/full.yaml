@@ -635,6 +635,48 @@
           - timing
           - MXX
 
+  # Feature-based mutual information: from a feature of the source in a sliding
+  # window (lag-1 autocorrelation or standard deviation) to the target's next value
+  FeatureMutualInfo:
+    labels:
+      - directed
+      - bivariate
+      - time-dependent
+      - MXX
+    configs:
+      - feature: acf1
+        window: 50
+        estimator: gaussian
+
+      - feature: sd
+        window: 50
+        estimator: gaussian
+
+      - feature: acf1
+        window: 25
+        estimator: gaussian
+
+      - feature: sd
+        window: 25
+        estimator: gaussian
+
+  # Mutual information between the same windowed feature of both processes: an
+  # extension of feature-based mutual information, not a published measure
+  FeaturePairMutualInfo:
+    labels:
+      - undirected
+      - bivariate
+      - time-dependent
+      - MXX
+    configs:
+      - feature: acf1
+        window: 50
+        estimator: gaussian
+
+      - feature: sd
+        window: 50
+        estimator: gaussian
+
   # Transfer entropy
   TransferEntropy:
     labels:

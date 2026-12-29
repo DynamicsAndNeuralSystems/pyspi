@@ -87,6 +87,14 @@ KNOWN_UNESTIMABLE.setdefault("kuramoto_M7_T100", {})[
     "pair: the noise-free oscillators are linearly predictable from their "
     "10-lag pasts")
 
+# Windows of 50 samples need a series of at least 2 * 50 + 1 = 101 samples, one
+# more than every fixture has. The fmi SPIs with windows of 25 samples do have
+# baselines, and test_feature_mutual_info.py checks the values of ffmi.
+for _dataset in DATASETS:
+    for _spi in ("fmi_acf1", "fmi_sd", "ffmi_acf1", "ffmi_sd"):
+        KNOWN_UNESTIMABLE.setdefault(_dataset, {})[f"{_spi}_w-50_gaussian"] = (
+            "windows of 50 samples need at least 101 samples, and T=100")
+
 
 def build_tables(dataset_name, config="full", seed=42):
     """Compute every SPI on ``dataset_name`` and return ``{spi_key: MxM array}``."""

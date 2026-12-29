@@ -43,10 +43,10 @@
 
 ### Added
 
-- **7 new SPIs in `full`**, which goes from 231 to 238.
+- **13 new SPIs in `full`**, which goes from 231 to 244.
   They are in no other bundled config.
   No existing identifier or value changes, so `COMPUTATION_VERSION` is unchanged.
-  All seven carry the module code `MXX`, including the new `pec` and `tlmi` entries, whose classes have a module: the modules are the assignments of Cliff et al. (2023), which did not include them.
+  All thirteen carry the module code `MXX`, including the new `pec` and `tlmi` entries, whose classes have a module: the modules are the assignments of Cliff et al. (2023), which did not include them.
   - **`SlidingWindowCorrelation`** (2): `swc_rms_w-50` and `swc_sd_w-50`, the root-mean-square size and the standard deviation of Pearson's correlation over sliding windows of 50 samples (Sakoğlu et al. 2010; Hutchison et al. 2013).
     They respond to relationships that exist only locally, such as coupling that comes and goes or changes sign.
     Both are undirected and unsigned; `swc_sd_w-50` is a `profile`.
@@ -54,6 +54,14 @@
   - **`MatrixProfileDistance`** (1): `mpdist_m-50`, the matrix-profile distance MPdist (Gharghabi et al. 2018, 2020), which is small when two series share enough similar subsequences of 50 samples, wherever and in whatever order these occur.
     It is undirected and `inverted` (lower means more alike).
     A series shorter than 100 samples is not appropriate.
+  - **`FeatureMutualInfo`** (4): `fmi_acf1_w-50_gaussian`, `fmi_sd_w-50_gaussian`, `fmi_acf1_w-25_gaussian` and `fmi_sd_w-25_gaussian`, the mutual information from a feature of the source in a sliding window of 50 or 25 samples (its lag-1 autocorrelation or its standard deviation) to the target's next value (Nguyen, McMullin, Lizier & Fulcher 2025).
+    They are directed, with row = source.
+    A series shorter than 101 samples (window 50) or 51 samples (window 25) is not appropriate.
+  - **`FeaturePairMutualInfo`** (2): `ffmi_acf1_w-50_gaussian` and `ffmi_sd_w-50_gaussian`, the mutual information between the same feature of both processes (the lag-1 autocorrelation or the standard deviation) in sliding windows of 50 samples.
+    They respond to two processes whose statistical properties vary together, even when their values do not.
+    Both are undirected.
+    They extend the idea of `FeatureMutualInfo` to a feature of both processes and are not a published measure.
+    A series shorter than 101 samples is not appropriate.
   - **`PowerEnvelopeCorrelation` in a frequency band** (2): `pec_fs-1_fmin-0-25_fmax-0-5` and `pec_orth_fs-1_fmin-0-25_fmax-0-5`, the correlation of the amplitude envelopes of two series in the band [0.25, 0.5] cycles per sample, plain and orthogonalised (Hipp et al. 2012; Brookes et al. 2011).
     The band is set by the new parameters `fs`, `fmin` and `fmax`.
     The default is still the broadband envelope, and the existing `pec*` identifiers and values are unchanged.
@@ -71,6 +79,7 @@ References:
 - Gharghabi, S. et al. (2020). *Data Min. Knowl. Discov.* 34, 1104.
 - Hipp, J. F. et al. (2012). *Nat. Neurosci.* 15, 884.
 - Hutchison, R. M. et al. (2013). *NeuroImage* 80, 360.
+- Nguyen, A., McMullin, O., Lizier, J. T. & Fulcher, B. D. (2025). *Phys. Rev. Research* 7, 043283.
 - Sakoğlu, Ü. et al. (2010). *MAGMA* 23, 351.
 - Vastano, J. A. & Swinney, H. L. (1988). *Phys. Rev. Lett.* 60, 1773.
 

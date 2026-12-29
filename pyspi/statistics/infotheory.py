@@ -1447,6 +1447,7 @@ class InfoTheoryBase(Unsigned):
             # Only the measures with a KSG implementation accept it; the others
             # are composed from marginal entropies, which KSG does not estimate.
             if not isinstance(self, (MutualInfo, TimeLaggedMutualInfo,
+                                     _WindowFeatureMutualInfo,
                                      TransferEntropy, DirectedInfo)):
                 raise NotImplementedError(
                     f"The kraskov estimator is not implemented for "
@@ -2284,6 +2285,410 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
         M = data.n_processes
         pairs = [(i, j) for j in range(M) for i in range(M) if i != j]
         return fill_pairwise(self.identifier, np.full((M, M), np.nan), pairs, value)
+
+
+# ---------------------------------------------------------------------------
+# Mutual information of time-series features in sliding windows
+# ---------------------------------------------------------------------------
+
+def _windows_acf1(W):
+    """Lag-1 autocorrelation of each row, about the row's own mean."""
+    d = W - W.mean(axis=1, keepdims=True)
+    return np.sum(d[:, :-1] * d[:, 1:], axis=1) / np.sum(d * d, axis=1)
+
+
+def _windows_skewness(W):
+    """Third central moment of each row over its population sd cubed."""
+    d = W - W.mean(axis=1, keepdims=True)
+    return np.mean(d * d * d, axis=1) / np.mean(d * d, axis=1) ** 1.5
+
+
+def _windows_trev(W):
+    """Mean cubed successive difference of each row."""
+    d = np.diff(W, axis=1)
+    return np.mean(d * d * d, axis=1)
+
+
+# Each feature of the rows of a (windows, samples) array, with the power of the
+# series' amplitude that it scales with.
+_WINDOW_FEATURES = {
+    "mean": (lambda W: W.mean(axis=1), 1),
+    "sd": (lambda W: W.std(axis=1), 1),
+    "acf1": (_windows_acf1, 0),
+    "skewness": (_windows_skewness, 0),
+    "trev": (_windows_trev, 3),
+}
+
+# Elements per block of windows in _window_feature.
+_WINDOW_CHUNK = 1 << 21
+
+# A feature series whose range is at most this fraction of its natural scale
+# (the series' range to the power in _WINDOW_FEATURES) is constant to rounding,
+# such as the mean of a sinusoid over whole periods.
+_WINDOW_FEATURE_RESOLUTION = 1e-10
+
+
+def _window_feature(x, feature, window):
+    """
+    ``feature`` of every length-``window`` stretch of ``x``, in time order.
+
+    Entry ``s`` is the feature of ``x[s : s + window]``. A window whose values
+    are all equal has an ``sd`` of exactly 0, and its ``acf1`` and
+    ``skewness`` are NaN.
+    """
+    compute, _ = _WINDOW_FEATURES[feature]
+    windows = np.lib.stride_tricks.sliding_window_view(x, window)
+    n = windows.shape[0]
+    z = np.empty(n)
+    step = max(1, _WINDOW_CHUNK // window)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for start in range(0, n, step):
+            z[start:start + step] = compute(windows[start:start + step])
+    if feature in ("sd", "acf1", "skewness"):
+        # Counted from the changes of value: rounding in the window mean can
+        # leave a constant window with a tiny non-zero variance.
+        changes = np.concatenate([[0], np.cumsum(np.diff(x) != 0)])
+        z[changes[window - 1:] == changes[:n]] = 0.0 if feature == "sd" else np.nan
+    return z
+
+
+class _WindowFeatureMutualInfo(InfoTheoryBase):
+    """
+    Shared code of the mutual informations of a sliding-window feature.
+
+    A subclass gives the two aligned blocks of samples in ``_aligned``.
+    """
+
+    _ESTIMATORS_IMPLEMENTED = ("gaussian", "kraskov")
+
+    def __init__(self, feature="mean", window=50, estimator="gaussian", **kwargs):
+        if feature not in tuple(_WINDOW_FEATURES):
+            raise ValueError(
+                f"Unknown feature {feature!r}; expected one of "
+                f"{sorted(_WINDOW_FEATURES)}.")
+        if estimator not in self._ESTIMATORS_IMPLEMENTED:
+            raise ValueError(
+                f"estimator={estimator!r} is not available for "
+                f"{type(self).__name__}; expected one of "
+                f"{sorted(self._ESTIMATORS_IMPLEMENTED)}.")
+        self._feature = feature
+        self._window = utils.require_int("window", window, minimum=5)
+        self.identifier = (f"{self.identifier}_{feature}"
+                           f"_w-{utils.fmt_param(self._window)}")
+        super().__init__(estimator=estimator, **kwargs)
+
+    def _aligned(self, features, series):
+        """
+        The row and column variables, with matching samples on the last axis.
+
+        ``features`` holds a feature series, or one per row, and ``series``
+        the processes themselves, both from the first sample.
+        """
+        raise NotImplementedError
+
+    def _require_length(self, T):
+        if T < 2 * self._window + 1:
+            raise NotAppropriate(
+                f"Windows of {self._window} samples need a series of at least "
+                f"2 * {self._window} + 1 = {2 * self._window + 1} samples, "
+                f"got T = {T}.")
+
+    def _feature_series(self, data, i):
+        """
+        Process ``i``'s feature series, computed once per dataset.
+
+        It does not depend on the estimator. ``data.entropy`` is in
+        ``Data._CACHE_ATTRS``, so the cache is dropped when the series change.
+        """
+        if not hasattr(data, "entropy"):
+            data.entropy = {}
+        cache = data.entropy.setdefault(
+            ("window_feature", self._feature, self._window), {})
+        if i not in cache:
+            z = _window_feature(data.to_numpy(realisation=0)[i], self._feature,
+                                self._window)
+            z.setflags(write=False)
+            cache[i] = z
+        return cache[i]
+
+    def _is_constant(self, z, x):
+        """Whether samples ``z`` of the feature of ``x`` are equal to rounding."""
+        _, power = _WINDOW_FEATURES[self._feature]
+        scale = np.ptp(x)
+        return scale == 0 or np.ptp(z) <= _WINDOW_FEATURE_RESOLUTION * scale ** power
+
+    def _require_varying(self, row, column, x_i, x_j):
+        """Raise ``NotAppropriate`` if either variable's samples are constant."""
+        raise NotImplementedError
+
+    @parse_bivariate
+    def bivariate(self, data, i=None, j=None, verbose=False):
+        self._require_length(data.n_observations)
+        x_i, x_j = data.to_numpy(realisation=0)[[i, j]]
+        row, _ = self._aligned(self._feature_series(data, i), x_i)
+        _, column = self._aligned(self._feature_series(data, j), x_j)
+        usable = np.isfinite(row) & np.isfinite(column)
+        n = int(np.count_nonzero(usable))
+        if n < self._window:
+            raise NotAppropriate(
+                f"The {self._feature} is defined in too few windows of "
+                f"{self._window} samples: {n} of {usable.size} samples are "
+                f"usable, and at least {self._window} are needed.")
+        row, column = row[usable], column[usable]
+        self._require_varying(row, column, x_i, x_j)
+        if self._estimator == "gaussian":
+            return float(_gaussian_mi_from_r(np.corrcoef(row, column)[0, 1]))
+        # Dropping samples only shortens index distances, so a window in
+        # samples kept excludes at least the same window in time.
+        w = max(self._window, self._resolve_theiler(data, i, j))
+        return _ksg_mi_pair(row, column, int(self._prop_k), w)
+
+    @parse_multivariate
+    def multivariate(self, data):
+        self._require_length(data.n_observations)
+        X = data.to_numpy(realisation=0)
+        M = X.shape[0]
+        if self._estimator == "gaussian" and M > 1:
+            Z = np.stack([self._feature_series(data, i) for i in range(M)])
+            rows, columns = self._aligned(Z, X)
+            try:
+                for i in range(M):
+                    self._require_varying(rows[i], columns[i], X[i], X[i])
+                complete = np.isfinite(rows).all() and np.isfinite(columns).all()
+            except NotAppropriate:
+                complete = False
+            if complete:
+                R = np.corrcoef(rows, columns)[:M, M:]
+                MI = _gaussian_mi_from_r(R)
+                if rows is columns:
+                    # The same variables on both sides: [i, j] and [j, i] are
+                    # then equal only to rounding, since BLAS sums them in a
+                    # different order, so the upper triangle is mirrored.
+                    MI = np.triu(MI, 1)
+                    MI = MI + MI.T
+                np.fill_diagonal(MI, np.nan)
+                return MI
+        # Pair by pair, so that one undefined process costs only its own pairs.
+        return super().multivariate(data)
+
+
+class FeatureMutualInfo(_WindowFeatureMutualInfo, Directed):
+    """
+    Mutual information from a windowed feature of the source to the target [1]_.
+
+    A window of ``window`` samples slides along the source one sample at a
+    time, and one time-series feature ``f`` of each window gives the feature
+    series ``z_i(t) = f(x_i(t - window + 1), ..., x_i(t))``. The value is
+    ``I(z_i(t); x_j(t + 1))`` in nats, on all ``T - window`` samples of series
+    of length ``T``. It detects a target that follows a statistical property
+    of the source's recent past, over timescales too long to embed sample by
+    sample, and the feature says which property that is.
+
+    For a window ``x_1 .. x_w`` with mean ``m``, ``feature`` is one of:
+
+    ``mean``
+        ``m``.
+    ``sd``
+        The standard deviation ``sqrt(mean((x - m)^2))``.
+    ``acf1``
+        The lag-1 autocorrelation
+        ``sum_{i<w} (x_i - m)(x_{i+1} - m) / sum_i (x_i - m)^2``.
+    ``skewness``
+        ``mean((x - m)^3) / sd^3``.
+    ``trev``
+        The time-reversibility statistic, the mean of ``(x_{i+1} - x_i)^3``
+        over the ``w - 1`` successive differences inside the window. The
+        defining equation in [1]_ averages ``w`` differences, one more than
+        this: its last is ``x_i(t + 1) - x_i(t)``, which uses the source
+        sample after the window.
+
+    The published method scans a larger set of features and tests each against
+    surrogates; this statistic is the estimate for one feature, with no
+    significance test. ``acf1`` and ``skewness`` are not in the published set.
+
+    The ``gaussian`` estimate is ``-0.5 ln(1 - r^2)`` of the Pearson
+    correlation ``r`` of the two sample sets (with a relative ridge of 1e-8,
+    which bounds it at about 8.86 nats). It is linear in the feature, though
+    not, for any feature but ``mean``, in the source. The ``kraskov`` estimate,
+    used in [1]_, is the KSG nearest-neighbour estimator 1 [2]_ on
+    standardised samples, with repeated values first broken by tiny fixed-seed
+    jitter, so it is deterministic; it can fall slightly below zero for
+    independent processes.
+
+    Successive windows overlap, so feature values closer than ``window``
+    samples in time are similar whatever the target does. The ``kraskov``
+    estimate therefore always uses a Theiler window: neighbours
+    ``|t - s| <= w`` are not counted, with ``w`` the larger of ``window`` and
+    any ``dyn_corr_excl``. (In [1]_ the Theiler window comes from the
+    autocorrelation functions instead.) The ``gaussian`` estimate has no such
+    correction, and for independent processes it is larger the longer the
+    window and the more autocorrelated the target.
+
+    Directed and unsigned: ``A[i, j]`` has row = source and column = target.
+    It does not condition on the target's own past. The source is the process
+    whose windowed feature is taken, which need not be the cause: a process
+    whose slowly varying value sets, say, the autocorrelation of another gives
+    a large value with the modulated process as the source.
+
+    ``acf1`` and ``skewness`` are undefined in a window of equal values, and
+    those samples are dropped. A pair is not appropriate (``NotAppropriate``,
+    NaN in a Calculator table) when ``T < 2 * window + 1``, when fewer than
+    ``window`` samples remain, when the feature or the target is constant over
+    them, or, for ``kraskov``, when the Theiler window leaves fewer than
+    ``prop_k`` neighbours.
+
+    The feature and window are always in the identifier, as in
+    ``fmi_acf1_w-50_gaussian`` and ``fmi_sd_w-50_kraskov_NN-4``.
+
+    References
+    ----------
+    .. [1] A. Nguyen, O. McMullin, J. T. Lizier, B. D. Fulcher, "Feature-based
+           information-theoretic approach for detecting interpretable,
+           long-timescale pairwise interactions from time series", Physical
+           Review Research 7(4), 043283 (2025).
+    .. [2] A. Kraskov, H. Stögbauer, P. Grassberger, "Estimating mutual
+           information", Phys. Rev. E 69(6), 066138 (2004).
+
+    Parameters
+    ----------
+    feature : str, optional
+        ``'mean'``, ``'sd'``, ``'acf1'``, ``'skewness'`` or ``'trev'``, as
+        above. Default: ``'mean'``.
+    window : int, optional
+        Window length in samples, at least 5. Default: 50.
+    estimator : str, optional
+        ``'gaussian'`` or ``'kraskov'``. Default: ``'gaussian'``.
+    prop_k : int, optional
+        Number of nearest neighbours ``k`` (``'kraskov'`` only). Default: 4.
+    dyn_corr_excl : int, 'AUTO' or None, optional
+        Theiler window in samples (``'kraskov'`` only), which takes effect
+        where it exceeds ``window``. ``'AUTO'`` sets it for each pair to
+        ``2 * sum_k acf_i(k) acf_j(k)`` over non-negative lags of the two
+        processes, capped at ``T // 10``. Default: None.
+    """
+
+    name = "Feature-based mutual information"
+    identifier = "fmi"
+    labels = ["infotheory", "temporal", "directed"]
+
+    def _aligned(self, features, series):
+        return features[..., :-1], series[..., self._window:]
+
+    def _require_varying(self, row, column, x_i, x_j):
+        if self._is_constant(row, x_i):
+            raise NotAppropriate(
+                f"The source's {self._feature} is the same in all {row.size} "
+                f"windows of {self._window} samples.")
+        if np.ptp(column) == 0:
+            raise NotAppropriate(
+                f"The target is constant over the {column.size} samples used.")
+
+
+class FeaturePairMutualInfo(_WindowFeatureMutualInfo, Undirected):
+    """
+    Mutual information between the same windowed feature of two processes.
+
+    A window of ``window`` samples slides along both processes one sample at a
+    time, and one time-series feature ``f`` of each window gives the feature
+    series ``z_i(t) = f(x_i(t - window + 1), ..., x_i(t))``. The value is
+    ``I(z_i(t); z_j(t))`` in nats, on all ``T - window + 1`` windows of series
+    of length ``T``. It detects two processes whose statistical properties
+    vary together, even when their values do not.
+
+    This is not a published measure. It extends an idea of [1]_, the mutual
+    information between a feature of the source and the target's next value
+    (``FeatureMutualInfo``), to a feature of both processes.
+
+    For a window ``x_1 .. x_w`` with mean ``m``, ``feature`` is one of:
+
+    ``mean``
+        ``m``.
+    ``sd``
+        The standard deviation ``sqrt(mean((x - m)^2))``.
+    ``acf1``
+        The lag-1 autocorrelation
+        ``sum_{i<w} (x_i - m)(x_{i+1} - m) / sum_i (x_i - m)^2``.
+    ``skewness``
+        ``mean((x - m)^3) / sd^3``.
+    ``trev``
+        The time-reversibility statistic, the mean of ``(x_{i+1} - x_i)^3``
+        over the ``w - 1`` successive differences inside the window.
+
+    The ``gaussian`` estimate is ``-0.5 ln(1 - r^2)`` of the Pearson
+    correlation ``r`` of the two feature series (with a relative ridge of
+    1e-8, which bounds it at about 8.86 nats). It is linear in the features,
+    though not, for any feature but ``mean``, in the processes. The
+    ``kraskov`` estimate is the KSG nearest-neighbour estimator 1 [2]_ on
+    standardised samples, with repeated values first broken by tiny fixed-seed
+    jitter, so it is deterministic.
+
+    Successive windows overlap, so feature values closer than ``window``
+    samples in time are similar in each process whatever the other does. The
+    ``kraskov`` estimate therefore always uses a Theiler window: neighbours
+    ``|t - s| <= w`` are not counted, with ``w`` the larger of ``window`` and
+    any ``dyn_corr_excl``. The ``gaussian`` estimate has no such correction.
+    Both feature series are smooth over ``window`` samples, so a series holds
+    only about ``T / window`` separate feature values. Unless that is large,
+    estimates for independent processes scatter widely: the ``gaussian`` one
+    lies above zero, and the ``kraskov`` one tends to lie below it.
+
+    Undirected and unsigned: ``A[i, j] = A[j, i]``.
+
+    ``acf1`` and ``skewness`` are undefined in a window of equal values, and
+    a window undefined in either process is dropped. A pair is not appropriate
+    (``NotAppropriate``, NaN in a Calculator table) when
+    ``T < 2 * window + 1``, when fewer than ``window`` windows remain, when
+    either feature series is constant over them, or, for ``kraskov``, when the
+    Theiler window leaves fewer than ``prop_k`` neighbours.
+
+    The feature and window are always in the identifier, as in
+    ``ffmi_acf1_w-50_gaussian`` and ``ffmi_sd_w-50_kraskov_NN-4``.
+
+    References
+    ----------
+    .. [1] A. Nguyen, O. McMullin, J. T. Lizier, B. D. Fulcher, "Feature-based
+           information-theoretic approach for detecting interpretable,
+           long-timescale pairwise interactions from time series", Physical
+           Review Research 7(4), 043283 (2025).
+    .. [2] A. Kraskov, H. Stögbauer, P. Grassberger, "Estimating mutual
+           information", Phys. Rev. E 69(6), 066138 (2004).
+
+    Parameters
+    ----------
+    feature : str, optional
+        ``'mean'``, ``'sd'``, ``'acf1'``, ``'skewness'`` or ``'trev'``, as
+        above. Default: ``'mean'``.
+    window : int, optional
+        Window length in samples, at least 5. Default: 50.
+    estimator : str, optional
+        ``'gaussian'`` or ``'kraskov'``. Default: ``'gaussian'``.
+    prop_k : int, optional
+        Number of nearest neighbours ``k`` (``'kraskov'`` only). Default: 4.
+    dyn_corr_excl : int, 'AUTO' or None, optional
+        Theiler window in samples (``'kraskov'`` only), which takes effect
+        where it exceeds ``window``. ``'AUTO'`` sets it for each pair to
+        ``2 * sum_k acf_i(k) acf_j(k)`` over non-negative lags of the two
+        processes, capped at ``T // 10``. Default: None.
+    """
+
+    name = "Mutual information between features"
+    identifier = "ffmi"
+    labels = ["infotheory", "temporal", "undirected"]
+
+    def _aligned(self, features, series):
+        return features, features
+
+    def _require_varying(self, row, column, x_i, x_j):
+        for z, x in ((row, x_i), (column, x_j)):
+            if self._is_constant(z, x):
+                raise NotAppropriate(
+                    f"The {self._feature} of one process is the same in all "
+                    f"{z.size} windows of {self._window} samples.")
+
+    @parse_bivariate
+    def bivariate(self, data, i=None, j=None, verbose=False):
+        # In one order, since KSG jitters ties in its two arguments differently.
+        return super().bivariate(data, i=min(i, j), j=max(i, j))
 
 
 class TransferEntropy(InfoTheoryBase, Directed):
