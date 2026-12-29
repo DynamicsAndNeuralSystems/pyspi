@@ -1,9 +1,10 @@
+import functools
 import inspect
 import warnings
 
 from mne_connectivity import envelope_correlation
 import numpy as np
-from scipy import optimize, special
+from scipy import fft, optimize, signal, special
 from scipy.linalg import cho_solve, cholesky, lapack, solve_triangular
 from scipy.spatial.distance import pdist, squareform
 from sklearn import linear_model
@@ -24,7 +25,14 @@ from pyspi.base import (
     parse_multivariate,
 )
 from pyspi.lib.ids.dependence import compute_IDS
-from pyspi.utils import fmt_param, singular_covariance_error, unit_diagonal_ratio
+from pyspi.statistics.crossfreq import _EDGE_FILTER_LENGTHS, _ENERGY_FRACTION, _ORDER
+from pyspi.utils import (
+    fmt_param,
+    require_band,
+    require_positive_float,
+    singular_covariance_error,
+    unit_diagonal_ratio,
+)
 
 
 # Johansen's eigenvalues are squared canonical correlations, dimensionless
@@ -607,9 +615,43 @@ class GPModel(Directed, Unsigned):
         return _loo_mse(gp.L_, gp.alpha_)
 
 
+# A band-limited series that varies by no more than this fraction of the input's
+# largest value holds only rounding error, so it has no envelope to correlate.
+_BAND_RTOL = 1e-12
+
+
+@functools.lru_cache(maxsize=None)
+def _envelope_band_filter(low, high):
+    """
+    Butterworth filter of a band in cycles per sample, and its two lengths.
+
+    Returns ``(sos, pad, length)``: the order-``_ORDER`` second-order sections
+    (low-pass for ``low = 0``, high-pass for ``high = 0.5``, band-pass
+    otherwise), the samples ``scipy.signal.sosfiltfilt`` pads at each end by
+    default, and the samples holding ``_ENERGY_FRACTION`` of the energy of the
+    one-pass impulse response.
+    """
+    if low == 0:
+        edges, btype, scale = high, "lowpass", min(high, 0.5 - high)
+    elif high == 0.5:
+        edges, btype, scale = low, "highpass", min(low, 0.5 - low)
+    else:
+        edges, btype, scale = (low, high), "bandpass", min(low, high - low, 0.5 - high)
+    sos = signal.butter(_ORDER, edges, btype=btype, fs=1.0, output="sos")
+    ntaps = 2 * sos.shape[0] + 1
+    ntaps -= min(int((sos[:, 2] == 0).sum()), int((sos[:, 5] == 0).sum()))
+    # The response rings for a time set by the nearest or narrowest edge;
+    # its energy has converged long before 100 times that.
+    impulse = np.zeros(int(np.ceil(100.0 / scale)))
+    impulse[0] = 1.0
+    energy = np.cumsum(signal.sosfilt(sos, impulse) ** 2)
+    length = int(np.searchsorted(energy, _ENERGY_FRACTION * energy[-1])) + 1
+    return sos, 3 * ntaps, length
+
+
 class PowerEnvelopeCorrelation(Undirected, Unsigned):
     """
-    Correlation of the amplitude envelopes of a pair [1]_.
+    Correlation of the amplitude envelopes of a pair, broadband or in a band [1]_ [2]_.
 
     The envelope of each series is the modulus of its analytic signal
     (Hilbert transform), and ``A[i, j]`` is the Pearson correlation of the
@@ -620,11 +662,42 @@ class PowerEnvelopeCorrelation(Undirected, Unsigned):
     averaged. Undirected. Signed, in ``[-1, 1]``, except for the
     orthogonalised variant with ``absolute=True``, which is unsigned.
 
+    By default the envelope is that of the whole series. With ``fmin`` or
+    ``fmax`` given, each series is first restricted to the band
+    ``[fmin, fmax]``, so ``A[i, j]`` is the correlation of the amplitudes of
+    the two series' fluctuations in that band [1]_ [2]_; ``orth``, ``log`` and
+    ``absolute`` then apply to the band-limited signals. The filter is an
+    order-4 Butterworth filter applied forwards and backwards
+    (``scipy.signal.sosfiltfilt``), which has zero phase and -6 dB at the band
+    edges: a low-pass for ``fmin = 0``, which keeps the series' mean, a
+    high-pass for ``fmax = fs / 2``, and a band-pass otherwise. The band
+    ``[0, fs / 2]`` needs no filter and gives the broadband value.
+
+    Filter transients and the end effects of the Hilbert transform are
+    confined to the ends of the record, so ``2 L`` samples of the analytic
+    signal are discarded at each end, where ``L`` is the filter's length: the
+    number of samples holding 99% of the energy of its one-pass impulse
+    response. At least half of the record must remain, so a series with
+    ``T < 8 L``, or one no longer than the filter's padding (15 samples for a
+    low-pass or high-pass, 27 for a band-pass), is not appropriate
+    (``NotAppropriate``, NaN in a Calculator table). Nothing is discarded
+    without a filter.
+
+    An envelope cannot vary faster than the width of its band, so a narrow
+    band leaves few independent samples and a noisier correlation. NaN for a
+    series with a non-finite sample and, with a filter, for one that does not
+    vary in the band.
+
     References
     ----------
     .. [1] J. F. Hipp, D. J. Hawellek, M. Corbetta, M. Siegel, A. K. Engel,
            "Large-scale cortical correlation structure of spontaneous
            oscillatory activity", Nature Neuroscience 15(6), 884-890 (2012).
+    .. [2] M. J. Brookes, M. Woolrich, H. Luckhoo, D. Price, J. R. Hale,
+           M. C. Stephenson, G. R. Barnes, S. M. Smith, P. G. Morris,
+           "Investigating the electrophysiological basis of resting state
+           networks using magnetoencephalography", Proceedings of the National
+           Academy of Sciences 108(40), 16783-16788 (2011).
 
     Parameters
     ----------
@@ -637,13 +710,25 @@ class PowerEnvelopeCorrelation(Undirected, Unsigned):
         Report ``|r|``. mne-connectivity applies it only with ``orth=True``;
         otherwise it changes the identifier but not the value.
         Default: False.
+    fs : float, optional
+        Sampling frequency, which sets the units of ``fmin`` and ``fmax``;
+        at 1 they are in cycles per sample. Without a band it has no effect.
+        Default: 1.
+    fmin : float, optional
+        Lower edge of the band, with ``0 <= fmin < fmax <= fs / 2``. None
+        means 0 when ``fmax`` is given. Default: None.
+    fmax : float, optional
+        Upper edge of the band. None means ``fs / 2`` when ``fmin`` is given.
+        With either edge given, both are appended to the identifier
+        (``pec_orth_fs-1_fmin-0-25_fmax-0-5``). Default: None.
     """
 
     name = "Power envelope correlation"
     identifier = "pec"
     labels = ["misc", "undirected"]
 
-    def __init__(self, orth=False, log=False, absolute=False):
+    def __init__(self, orth=False, log=False, absolute=False,
+                 fs=1, fmin=None, fmax=None):
         self._orth = False
         if orth:
             self._orth = "pairwise"
@@ -660,9 +745,54 @@ class PowerEnvelopeCorrelation(Undirected, Unsigned):
             self.labels = self.labels + ["signed"]
             self.issigned = lambda: True
 
+        require_positive_float("fs", fs)
+        # The band in cycles per sample, or None where no filter is needed.
+        self._band = None
+        if fmin is not None or fmax is not None:
+            fmin = 0 if fmin is None else fmin
+            fmax = fs / 2 if fmax is None else fmax
+            require_band(fs, fmin, fmax, strict=True)
+            self.identifier += (
+                f"_fs-{fmt_param(fs)}_fmin-{fmt_param(fmin)}"
+                f"_fmax-{fmt_param(fmax)}").replace(".", "-")
+            low, high = float(fmin / fs), float(fmax / fs)
+            # `require_band` accepts an edge at Nyquist up to rounding error.
+            if high > 0.5 or np.isclose(high, 0.5, rtol=1e-9, atol=0):
+                high = 0.5
+            if (low, high) != (0, 0.5):
+                self._band = (low, high)
+
+    def _band_analytic(self, z):
+        """Analytic signal of each row of ``z`` in the band, ends discarded."""
+        sos, pad, length = _envelope_band_filter(*self._band)
+        T = z.shape[1]
+        edge = _EDGE_FILTER_LENGTHS * length
+        shortest = max(4 * edge, pad + 1)
+        if T < shortest:
+            raise NotAppropriate(
+                f"The band-limited envelope needs T >= {shortest} for the band "
+                f"[{self._band[0]:g}, {self._band[1]:g}] cycles per sample: the "
+                f"zero-phase filter pads {pad} samples, and {edge} samples are "
+                f"discarded at each end, which must leave at least half of the "
+                f"series; got T = {T}.")
+        analytic = np.full((z.shape[0], T - 2 * edge), np.nan, dtype=complex)
+        for x, out in zip(z, analytic):
+            if not np.isfinite(x).all():
+                continue
+            # The mean is outside any band above 0; removing it first keeps
+            # its rounding error out of the band.
+            y = signal.sosfiltfilt(sos, x - x.mean() if self._band[0] > 0 else x)
+            if np.ptp(y) <= _BAND_RTOL * np.abs(x).max():
+                continue
+            # Zero-padded to a fast length, as in mne-connectivity.
+            out[:] = signal.hilbert(y, N=fft.next_fast_len(T))[edge:T - edge]
+        return analytic
+
     @parse_multivariate
     def multivariate(self, data):
         z = np.moveaxis(data.to_numpy(), 2, 0)
+        if self._band is not None:
+            z = self._band_analytic(z[0])[None]
         ec = envelope_correlation(
             z, orthogonalize=self._orth, log=self._log, absolute=self._absolute
         )
