@@ -113,6 +113,7 @@ The [online documentation](https://time-series-features.gitbook.io/pyspi/) has t
 - [Running at scale](https://time-series-features.gitbook.io/pyspi/installing-and-using-pyspi/usage/advanced-usage/distributing-calculations-on-a-cluster) and [frequency bands](https://time-series-features.gitbook.io/pyspi/installing-and-using-pyspi/usage/advanced-usage/frequency-bands)
 - [Table of SPIs and descriptions](https://time-series-features.gitbook.io/pyspi/information-about-pyspi/spis)
 - [FAQ](https://time-series-features.gitbook.io/pyspi/installing-and-using-pyspi/usage/faq)
+- [Reading direction from a directed SPI](docs/reading_direction.md): when the larger of the two entries for a pair is the driver, and when it is not
 - [API Reference](https://time-series-features.gitbook.io/pyspi/information-about-pyspi/api-reference)
 - [Development guide](https://time-series-features.gitbook.io/pyspi/development/development)
 
