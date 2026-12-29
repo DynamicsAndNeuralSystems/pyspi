@@ -310,6 +310,7 @@ def test_every_spi_has_one_module_label(entries_by_config):
 # entry has a module code must set MXX itself.
 ADDED_WITHOUT_A_MODULE = {
     "swc_rms_w-50", "swc_sd_w-50", "mpdist_m-50",
+    "pec_fs-1_fmin-0-25_fmax-0-5", "pec_orth_fs-1_fmin-0-25_fmax-0-5",
 }
 
 

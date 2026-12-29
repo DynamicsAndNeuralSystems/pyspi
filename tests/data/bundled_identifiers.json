@@ -1197,6 +1197,8 @@
   "pec_orth_log",
   "pec_orth_abs",
   "pec_orth_log_abs",
+  "pec_fs-1_fmin-0-25_fmax-0-5",
+  "pec_orth_fs-1_fmin-0-25_fmax-0-5",
   "edge_excessvar",
   "edge_topshare_f-0-05",
   "edge_acf1",

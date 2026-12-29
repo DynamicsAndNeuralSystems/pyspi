@@ -1309,7 +1309,7 @@
           - directed
           - inverted
 
-  # Power envelope correlation
+  # Power envelope correlation: broadband, and in the band [0.25, 0.5]
   PowerEnvelopeCorrelation:
     labels:
       - undirected
@@ -1350,6 +1350,26 @@
       - orth: True
         log: True
         absolute: True
+
+      - orth: False
+        log: False
+        absolute: False
+        fs: 1
+        fmin: 0.25
+        fmax: 0.5
+        labels:
+          - signed
+          - MXX
+
+      - orth: True
+        log: False
+        absolute: False
+        fs: 1
+        fmin: 0.25
+        fmax: 0.5
+        labels:
+          - signed
+          - MXX
 
   # Edge time series (coupling nonstationarity)
   EdgeTimeSeries:

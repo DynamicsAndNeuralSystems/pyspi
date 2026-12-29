@@ -43,10 +43,10 @@
 
 ### Added
 
-- **3 new SPIs in `full`**, which goes from 231 to 234.
+- **5 new SPIs in `full`**, which goes from 231 to 236.
   They are in no other bundled config.
   No existing identifier or value changes, so `COMPUTATION_VERSION` is unchanged.
-  All three carry the module code `MXX`: the modules are the assignments of Cliff et al. (2023), which did not include them.
+  All five carry the module code `MXX`, including the new `pec` entries, whose class has a module: the modules are the assignments of Cliff et al. (2023), which did not include them.
   - **`SlidingWindowCorrelation`** (2): `swc_rms_w-50` and `swc_sd_w-50`, the root-mean-square size and the standard deviation of Pearson's correlation over sliding windows of 50 samples (Sakoğlu et al. 2010; Hutchison et al. 2013).
     They respond to relationships that exist only locally, such as coupling that comes and goes or changes sign.
     Both are undirected and unsigned; `swc_sd_w-50` is a `profile`.
@@ -54,11 +54,16 @@
   - **`MatrixProfileDistance`** (1): `mpdist_m-50`, the matrix-profile distance MPdist (Gharghabi et al. 2018, 2020), which is small when two series share enough similar subsequences of 50 samples, wherever and in whatever order these occur.
     It is undirected and `inverted` (lower means more alike).
     A series shorter than 100 samples is not appropriate.
+  - **`PowerEnvelopeCorrelation` in a frequency band** (2): `pec_fs-1_fmin-0-25_fmax-0-5` and `pec_orth_fs-1_fmin-0-25_fmax-0-5`, the correlation of the amplitude envelopes of two series in the band [0.25, 0.5] cycles per sample, plain and orthogonalised (Hipp et al. 2012; Brookes et al. 2011).
+    The band is set by the new parameters `fs`, `fmin` and `fmax`.
+    The default is still the broadband envelope, and the existing `pec*` identifiers and values are unchanged.
 
 References:
 
+- Brookes, M. J. et al. (2011). *PNAS* 108, 16783.
 - Gharghabi, S. et al. (2018). *IEEE ICDM 2018*, 965.
 - Gharghabi, S. et al. (2020). *Data Min. Knowl. Discov.* 34, 1104.
+- Hipp, J. F. et al. (2012). *Nat. Neurosci.* 15, 884.
 - Hutchison, R. M. et al. (2013). *NeuroImage* 80, 360.
 - Sakoğlu, Ü. et al. (2010). *MAGMA* 23, 351.
 

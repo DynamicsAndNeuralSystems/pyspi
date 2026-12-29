@@ -341,7 +341,7 @@ def test_pec_reports_the_envelope_correlation_with_its_sign():
 
 def test_bundled_pec_signedness_follows_absolute():
     pec = _full_spis("pec")
-    assert len(pec) == 6
+    assert len(pec) == 8
     for ident, spi in pec.items():
         expect_signed = not ident.endswith("_abs")
         assert spi.issigned() is expect_signed, ident
