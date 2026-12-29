@@ -39,6 +39,7 @@ from pyspi import utils
 from pyspi.base import (
     Directed, NotAppropriate, Undirected, Unsigned, fill_pairwise,
     parse_bivariate, parse_multivariate, parse_univariate)
+from pyspi.statistics.basic import _acf_1e_length
 
 # ---------------------------------------------------------------------------
 # Entropy calculators (with the interface of JIDT's calculators)
@@ -1994,9 +1995,9 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     ``T``. At the default lag of one sample, coupling that acts only at a
     longer lag is seen only through the source's own autocorrelation.
 
-    With ``max_lag`` the mutual information is estimated as a function of the
-    lag [1]_, for every ``l = 1 .. max_lag``, and ``statistic`` sets what is
-    reported:
+    With an integer ``max_lag`` the mutual information is estimated as a
+    function of the lag [1]_, for every ``l = 1 .. max_lag``, and ``statistic``
+    sets what is reported:
 
     ``peak``
         ``max_l I(x_i(t); x_j(t + l))``, in nats.
@@ -2012,6 +2013,23 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     so for autocorrelated series; the lag is then spread over the whole scan.
     A pair that is not appropriate at any one of the scanned lags is not
     appropriate.
+
+    With ``max_lag='AUTO'`` the reach of the scan follows the correlation time
+    of the pair. The correlation time ``tau_i`` is the first lag ``k >= 1`` at
+    which the biased sample autocorrelation of ``x_i`` falls below ``1/e``,
+    searched out to ``T // 4``, which is the value used if it stays at or above
+    ``1/e`` that far. With ``tau = min(tau_i, tau_j)``, the same in both
+    directions, the longest lag is ``R = max(10, min(3 tau, T // 10))``: never
+    shorter than the scan ``max_lag=10``, and otherwise at most a tenth of the
+    series. The scan has ten lags, evenly spaced from 1 to ``R`` and rounded to
+    integers, each estimated on ``T - R`` sample pairs. For ``tau <= 3`` they
+    are ``1 .. 10`` and the value is that of ``max_lag=10``. The rule is a
+    heuristic of this implementation, not taken from the works cited here. Two
+    pairs of one dataset can be scanned over different ranges, so their values
+    are less directly comparable than with an integer ``max_lag``. The lag of
+    the peak is resolved only to the spacing of the pair's lags, about
+    ``R / 9``. A pair with a constant process has no correlation time and is
+    not appropriate.
 
     Directed: ``A[i, j]`` has row = source and column = target. It does not
     condition on the target's own past, so a common driver that reaches ``i``
@@ -2038,7 +2056,7 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     A single lag other than 1 is appended to the identifier, as in
     ``tlmi_gaussian_lag-5``. A scan is
     ``tlmi_<statistic>_L-<max_lag>_<estimator>...``, as in
-    ``tlmi_peak_L-10_kraskov_NN-4``.
+    ``tlmi_peak_L-10_kraskov_NN-4`` and ``tlmi_lag_L-AUTO_gaussian``.
 
     References
     ----------
@@ -2055,9 +2073,11 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     lag : int or None, optional
         The lag in samples, at least 1; None means 1. Any value but None is
         refused with ``max_lag``. Default: None.
-    max_lag : int or None, optional
-        Longest lag of the scan ``1 .. max_lag``, at least 1; None estimates
-        the single ``lag``. Default: None.
+    max_lag : int, 'AUTO' or None, optional
+        Longest lag of the scan ``1 .. max_lag``, at least 1. ``'AUTO'`` scans
+        ten lags from 1 to ``max(10, min(3 tau, T // 10))``, with ``tau`` the
+        shorter correlation time of the pair, as above. None estimates the
+        single ``lag``. Default: None.
     statistic : str or None, optional
         ``'peak'`` or ``'lag'``, as above, only with ``max_lag``; None means
         ``'peak'`` there. Default: None.
@@ -2082,6 +2102,12 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
 
     _STATISTICS = ("peak", "lag")
 
+    # max_lag="AUTO": the shortest reach, which is also the number of lags; the
+    # reach in correlation times; and its cap as a fraction 1/n of the series.
+    _AUTO_LAGS = 10
+    _AUTO_CORRELATION_TIMES = 3
+    _AUTO_MAX_FRACTION = 10
+
     def __init__(self, lag=None, max_lag=None, statistic=None, **kwargs):
         if max_lag is None:
             if statistic is not None:
@@ -2094,7 +2120,12 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
                 raise ValueError(
                     f"lag and max_lag cannot be given together, got lag={lag!r} "
                     f"and max_lag={max_lag!r}.")
-            max_lag = utils.require_int("max_lag", max_lag, minimum=1)
+            if not isinstance(max_lag, str):
+                max_lag = utils.require_int("max_lag", max_lag, minimum=1)
+            elif max_lag != "AUTO":
+                raise TypeError(
+                    f"max_lag must be an integer >= 1, None, or the string "
+                    f"'AUTO'; got {max_lag!r}.")
             if statistic is None:
                 statistic = "peak"
             if statistic not in self._STATISTICS:
@@ -2117,15 +2148,41 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
         super().__setstate__(state)
         self._calc = self._getcalc("MutualInfo")
 
-    def _lags(self):
-        """The lags to estimate: the single one, or all those of the scan."""
-        if self._max_lag is None:
-            return (self._lag,)
-        return range(1, self._max_lag + 1)
+    def _correlation_time(self, data, i):
+        """
+        First lag at which the sample ACF of process ``i`` is below 1/e.
 
-    def _n_pairs(self, T):
+        ``T // 4``, the longest lag searched, if there is none. A constant
+        process has no autocorrelation and raises ``NotAppropriate``.
+        """
+        if np.ptp(data.to_numpy(squeeze=True)[i]) == 0:
+            raise NotAppropriate(
+                f"max_lag='AUTO' sets the lags from the autocorrelation of "
+                f"both processes, and process {i} is constant, so it has none.")
+        return int(min(_acf_1e_length(data, i), max(1, data.n_observations // 4)))
+
+    def _reach(self, data, i, j):
+        """The longest lag to estimate for pair (i, j)."""
+        if self._max_lag is None:
+            return self._lag
+        if self._max_lag != "AUTO":
+            return self._max_lag
+        tau = min(self._correlation_time(data, i), self._correlation_time(data, j))
+        return max(self._AUTO_LAGS,
+                   min(self._AUTO_CORRELATION_TIMES * tau,
+                       data.n_observations // self._AUTO_MAX_FRACTION))
+
+    def _lags(self, reach):
+        """The lags to estimate, the last of which is ``reach``."""
+        if self._max_lag is None:
+            return (reach,)
+        if self._max_lag != "AUTO":
+            return range(1, reach + 1)
+        grid = np.rint(np.linspace(1, reach, self._AUTO_LAGS)).astype(int)
+        return np.unique(grid).tolist()
+
+    def _n_pairs(self, T, longest):
         """Sample pairs at every lag: ``T`` less the longest lag."""
-        longest = self._lags()[-1]
         if T <= longest:
             raise NotAppropriate(
                 f"A lag of {longest} samples leaves no sample pairs in series "
@@ -2139,8 +2196,8 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
                 f"the source and the target {later} later")
         return n
 
-    def _reduce(self, profile):
-        """The reported value(s), from estimates with the lags on axis 0."""
+    def _reduce(self, profile, lags):
+        """The reported value(s), from estimates with ``lags`` on axis 0."""
         profile = np.asarray(profile, dtype=np.float64)
         if self._max_lag is None:
             return profile[0]
@@ -2149,7 +2206,8 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
         if self._statistic == "peak":
             return peak
         # argmax takes the first, shortest lag of an exact tie.
-        return np.where(np.isnan(peak), np.nan, np.argmax(profile, axis=0) + 1.0)
+        at = np.asarray(lags, dtype=np.float64)[np.argmax(profile, axis=0)]
+        return np.where(np.isnan(peak), np.nan, at)
 
     def _estimate(self, src, tgt, w):
         """MI of one aligned pair of series; ``w`` is from ``_exclusion``."""
@@ -2171,36 +2229,61 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     @parse_bivariate
     def bivariate(self, data, i=None, j=None, verbose=False):
         T = data.n_observations
-        n = self._n_pairs(T)
+        reach = self._reach(data, i, j)
+        n = self._n_pairs(T, reach)
+        lags = self._lags(reach)
         z = data.to_numpy(squeeze=True)
         w = self._exclusion(data, i, j)
         profile = []
-        for lag in self._lags():
+        for lag in lags:
             try:
                 profile.append(self._estimate(z[i][:n], z[j][lag:lag + n], w))
             except NotAppropriate as err:
                 if self._max_lag is None:
                     raise
+                longest = "R" if self._max_lag == "AUTO" else "max_lag"
+                rule = (f", where R = {reach} is the longest lag that "
+                        f"max_lag='AUTO' sets for this pair"
+                        if self._max_lag == "AUTO" else "")
                 raise NotAppropriate(
-                    f"{err} (At lag {lag} of 1 to {self._max_lag}, with "
-                    f"T - max_lag = {T} - {self._max_lag} = {n} sample "
-                    f"pairs.)") from err
-        return float(self._reduce(profile))
+                    f"{err} (At lag {lag} of 1 to {reach}, with "
+                    f"T - {longest} = {T} - {reach} = {n} sample "
+                    f"pairs{rule}.)") from err
+        return float(self._reduce(profile, lags))
+
+    def _gaussian_matrix(self, Z, reach):
+        """The Gaussian value of every pair, all scanned out to ``reach``."""
+        M, T = Z.shape
+        n = self._n_pairs(T, reach)
+        lags = self._lags(reach)
+        profile = []
+        for lag in lags:
+            R = np.corrcoef(np.vstack([Z[:, :n], Z[:, lag:lag + n]]))
+            profile.append(_gaussian_mi_from_r(R[:M, M:]))
+        TLMI = self._reduce(profile, lags)
+        np.fill_diagonal(TLMI, np.nan)
+        return TLMI
 
     @parse_multivariate
     def multivariate(self, data):
         if self._estimator != "gaussian":
             return super().multivariate(data)
         Z = data.to_numpy(squeeze=True)
-        M, T = Z.shape
-        n = self._n_pairs(T)
-        profile = []
-        for lag in self._lags():
-            R = np.corrcoef(np.vstack([Z[:, :n], Z[:, lag:lag + n]]))
-            profile.append(_gaussian_mi_from_r(R[:M, M:]))
-        TLMI = self._reduce(profile)
-        np.fill_diagonal(TLMI, np.nan)
-        return TLMI
+        if self._max_lag != "AUTO":
+            return self._gaussian_matrix(Z, self._max_lag or self._lag)
+
+        # One matrix for each distinct reach, from which its pairs are read.
+        matrices = {}
+
+        def value(i, j):
+            reach = self._reach(data, i, j)
+            if reach not in matrices:
+                matrices[reach] = self._gaussian_matrix(Z, reach)
+            return matrices[reach][i, j]
+
+        M = data.n_processes
+        pairs = [(i, j) for j in range(M) for i in range(M) if i != j]
+        return fill_pairwise(self.identifier, np.full((M, M), np.nan), pairs, value)
 
 
 class TransferEntropy(InfoTheoryBase, Directed):

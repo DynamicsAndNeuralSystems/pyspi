@@ -3,13 +3,16 @@
 A single ``lag`` estimates ``I(x_i(t); x_j(t + lag))`` on all ``T - lag`` sample
 pairs. A scan (``max_lag``) estimates every lag on the same ``T - max_lag``
 pairs and reports the largest value (``peak``) or the lag it occurs at
-(``lag``). The estimates are compared with ``MutualInfo`` on windows cut by
+(``lag``). ``max_lag='AUTO'`` sets ten lags for each pair from the shorter of
+the two correlation times. The estimates are compared with ``MutualInfo`` on windows cut by
 hand, and the direction and lag are checked on pure delays, linear and
 quadratic.
 """
 import copy
 import pickle
+import re
 import warnings
+from importlib.resources import files
 
 import numpy as np
 import pytest
@@ -250,6 +253,12 @@ def test_the_peak_stays_small_for_independent_series(kind, window, mean_bound, b
      "tlmi_peak_L-10_kernel_W-0.25", False),
     (dict(max_lag=10, statistic="lag", estimator="kernel", dyn_corr_excl=3),
      "tlmi_lag_L-10_kernel_W-0.5_DCE-3", True),
+    (dict(max_lag="AUTO"), "tlmi_peak_L-AUTO_gaussian", False),
+    (dict(max_lag="AUTO", statistic="lag"), "tlmi_lag_L-AUTO_gaussian", True),
+    (dict(max_lag="AUTO", estimator="kraskov", dyn_corr_excl="AUTO"),
+     "tlmi_peak_L-AUTO_kraskov_NN-4_DCE-AUTO", False),
+    (dict(max_lag="AUTO", statistic="lag", estimator="kernel"),
+     "tlmi_lag_L-AUTO_kernel_W-0.5", True),
 ])
 def test_identifiers_and_labels(kwargs, identifier, timing):
     spi = TimeLaggedMutualInfo(**kwargs)
@@ -272,6 +281,11 @@ def test_identifiers_and_labels(kwargs, identifier, timing):
     (dict(max_lag=0), ValueError, "max_lag must be >= 1"),
     (dict(max_lag=2.5), TypeError, "max_lag must be an integer"),
     (dict(max_lag=True), TypeError, "max_lag must be an integer"),
+    (dict(max_lag="auto"), TypeError, "max_lag must be an integer.*got 'auto'"),
+    (dict(max_lag="AUTO "), TypeError, "max_lag must be an integer.*got 'AUTO '"),
+    (dict(max_lag="10"), TypeError, "max_lag must be an integer.*got '10'"),
+    (dict(lag=2, max_lag="AUTO"), ValueError, "cannot be given together"),
+    (dict(max_lag="AUTO", statistic="mean"), ValueError, "Unknown statistic 'mean'"),
     (dict(lag=2, max_lag=5), ValueError, "cannot be given together"),
     (dict(lag=1, max_lag=5), ValueError, "cannot be given together"),
     (dict(max_lag=5, statistic="mean"), ValueError, "Unknown statistic 'mean'"),
@@ -419,3 +433,262 @@ def test_a_short_series_is_not_appropriate_in_the_calculator(tmp_path):
         assert (calc.quality[key].to_numpy() == Quality.NAN).all()
         assert calc.table[key].isna().to_numpy().all()
         assert key in calc.not_appropriate
+
+
+# ---------------------------------------------------------------------------
+# max_lag="AUTO": lags set by the correlation times of the pair
+# ---------------------------------------------------------------------------
+
+def _smooth(rng, T, tau):
+    """Smoothed noise with autocorrelation close to ``exp(-(k / tau)^2)``."""
+    k = np.arange(-5 * tau, 5 * tau + 1)
+    x = np.convolve(rng.standard_normal(T + 10 * tau),
+                    np.exp(-2 * (k / tau) ** 2), "valid")
+    return (x - x.mean()) / x.std()
+
+
+def _correlation_time(x):
+    """First lag at which the biased sample autocorrelation is below 1/e."""
+    x = x - x.mean()
+    for k in range(1, len(x) // 4 + 1):
+        if x[:-k] @ x[k:] < np.exp(-1) * (x @ x):
+            return k
+    return len(x) // 4
+
+
+def _grid(z, i, j):
+    """The lags for processes ``i`` and ``j`` of ``z``, by the stated rule."""
+    tau = min(_correlation_time(z[i]), _correlation_time(z[j]))
+    R = max(10, min(3 * tau, z.shape[1] // 10))
+    return np.unique(np.rint(np.linspace(1, R, 10)).astype(int))
+
+
+def _mixed(T=600):
+    """Slow, slower and fast processes, whose pairs have different scans."""
+    rng = np.random.default_rng(11)
+    return _data([_ar1(rng, T, 0.9), _smooth(rng, T, 15), _smooth(rng, T, 9),
+                  rng.standard_normal(T)])
+
+
+@pytest.mark.parametrize("kwargs", ESTIMATORS + [
+    dict(estimator="kraskov", dyn_corr_excl="AUTO")], ids=str)
+@pytest.mark.parametrize("statistic", ["peak", "lag"])
+def test_auto_is_ten_lags_for_short_correlation_times(kwargs, statistic):
+    data = _data(_series())
+    z = data.to_numpy(squeeze=True)
+    assert max(_correlation_time(x) for x in z) <= 3
+    auto, ten = (TimeLaggedMutualInfo(max_lag=L, statistic=statistic, **kwargs)
+                 for L in ("AUTO", 10))
+    np.testing.assert_array_equal(auto.multivariate(data), ten.multivariate(data))
+    for i, j in np.argwhere(OFF):
+        assert auto.bivariate(data, i=i, j=j) == ten.bivariate(data, i=i, j=j)
+
+
+@pytest.mark.parametrize("make, T, times, reach", [
+    # The scan reaches 3 tau, or T // 10 if that is less.
+    (lambda rng, T: _ar1(rng, T, 0.95), 2000, (12, 30), None),
+    (lambda rng, T: _smooth(rng, T, 15), 2000, (12, 18), None),
+    (lambda rng, T: _ar1(rng, T, 0.95), 300, (8, 30), 30),
+    (lambda rng, T: _smooth(rng, T, 15), 250, (9, 20), 25),
+    # A tenth of the series is less than ten lags: the scan 1 .. 10.
+    (lambda rng, T: _smooth(rng, T, 15), 90, (4, 22), 10),
+    # A short trend stays above 1/e over the T // 4 lags searched.
+    (lambda rng, T: np.arange(T) + 0.1 * rng.standard_normal(T), 15, (3, 3), 10),
+], ids=["ar1", "smooth", "ar1-capped", "smooth-capped", "short", "trend"])
+def test_the_auto_grid(make, T, times, reach):
+    rng = np.random.default_rng(4)
+    data = _data([make(rng, T), make(rng, T)])
+    z = data.to_numpy(squeeze=True)
+    spi = TimeLaggedMutualInfo(max_lag="AUTO")
+    taus = [spi._correlation_time(data, i) for i in range(2)]
+    assert taus == [_correlation_time(x) for x in z]
+    assert all(times[0] <= tau <= times[1] for tau in taus)
+    if reach is None:
+        reach = 3 * min(taus)
+        assert 10 < reach < T // 10
+    assert spi._reach(data, 0, 1) == spi._reach(data, 1, 0) == reach
+    lags = spi._lags(reach)
+    np.testing.assert_array_equal(lags, _grid(z, 0, 1))
+    assert (lags[0], lags[-1], len(lags)) == (1, reach, 10)
+
+
+@pytest.mark.parametrize("reach, lags", [
+    (10, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+    (12, [1, 2, 3, 5, 6, 7, 8, 10, 11, 12]),
+    (46, [1, 6, 11, 16, 21, 26, 31, 36, 41, 46]),
+    (100, [1, 12, 23, 34, 45, 56, 67, 78, 89, 100]),
+])
+def test_the_auto_lags_are_evenly_spaced(reach, lags):
+    assert TimeLaggedMutualInfo(max_lag="AUTO")._lags(reach) == lags
+
+
+def test_the_auto_grid_follows_the_faster_series():
+    data = _mixed()
+    z = data.to_numpy(squeeze=True)
+    spi = TimeLaggedMutualInfo(max_lag="AUTO")
+    reaches = set()
+    for i, j in np.argwhere(~np.eye(4, dtype=bool)):
+        reach = spi._reach(data, i, j)
+        assert reach == spi._reach(data, j, i)
+        np.testing.assert_array_equal(spi._lags(reach), _grid(z, i, j))
+        reaches.add(reach)
+        if 3 in (i, j):
+            assert spi._lags(reach) == list(range(1, 11))
+    assert len(reaches) >= 3
+
+
+@pytest.mark.parametrize("kwargs", ESTIMATORS, ids=str)
+def test_an_auto_scan_uses_the_same_pairs_at_each_lag(kwargs):
+    """Against ``MutualInfo`` on the ``T - R`` pairs of each lag, ``x`` leading."""
+    data = _mixed()
+    z = data.to_numpy(squeeze=True)
+    T, off = z.shape[1], ~np.eye(4, dtype=bool)
+    mi = MutualInfo(**kwargs)
+    spis = [TimeLaggedMutualInfo(max_lag="AUTO", statistic=s, **kwargs)
+            for s in ("peak", "lag")]
+    peak, at = (spi.multivariate(data) for spi in spis)
+    for A, spi in zip((peak, at), spis):
+        assert np.isnan(np.diag(A)).all()
+        pairs = [spi.bivariate(data, i=i, j=j) for i, j in np.argwhere(off)]
+        assert all(isinstance(v, float) for v in pairs)
+        np.testing.assert_allclose(A[off], pairs, rtol=0, atol=1e-12)
+        np.testing.assert_array_equal(A, spi.multivariate(data))
+    for i, j in np.argwhere(off):
+        lags = _grid(z, i, j)
+        n = T - lags[-1]
+        profile = [mi.bivariate(unchecked_data([z[i, :n], z[j, l:l + n]]), i=0, j=1)
+                   for l in lags]
+        assert peak[i, j] == pytest.approx(max(profile), abs=1e-10)
+        assert at[i, j] == lags[np.argmax(profile)]
+
+
+@pytest.mark.parametrize("f", [np.square, np.abs], ids=["square", "abs"])
+@pytest.mark.parametrize("seed", range(3))
+def test_auto_finds_a_long_nonlinear_delay_of_a_slow_source(f, seed):
+    rng = np.random.default_rng(seed)
+    T, delay = 1000, 25
+    x = _smooth(rng, T + delay, 15)
+    y = f(x[:-delay]) + 0.1 * rng.standard_normal(T)
+    data = _data([x[delay:], y])
+    kwargs = dict(estimator="kraskov", dyn_corr_excl="AUTO")
+    forward, backward = _both(data, max_lag="AUTO", **kwargs)
+    assert forward > 1.0
+    assert abs(backward) < 0.12
+    assert forward > _both(data, max_lag=10, **kwargs)[0] + 0.9
+    lags = _grid(data.to_numpy(squeeze=True), 0, 1)
+    nearest = np.argmin(np.abs(lags - delay))
+    at = _both(data, max_lag="AUTO", statistic="lag", **kwargs)[0]
+    assert at in lags[max(nearest - 1, 0):nearest + 2]
+
+
+def test_the_auto_peak_stays_small_for_independent_slow_series():
+    spi = TimeLaggedMutualInfo(estimator="kraskov", max_lag="AUTO",
+                               dyn_corr_excl="AUTO")
+    peaks = []
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        data = _data([_smooth(rng, 1000, 15), _smooth(rng, 1000, 15)])
+        assert spi._reach(data, 0, 1) > 25
+        peaks.append(spi.bivariate(data, i=0, j=1))
+    assert abs(np.mean(peaks)) < 0.05
+    assert np.max(np.abs(peaks)) < 0.15
+
+
+def test_auto_reads_each_autocorrelation_once(monkeypatch):
+    from pyspi.statistics import basic
+    calls = []
+    acf = basic.acf
+    monkeypatch.setattr(basic, "acf", lambda x: calls.append(1) or acf(x))
+    data = _mixed()
+    for estimator in ("gaussian", "kernel"):
+        TimeLaggedMutualInfo(estimator=estimator, max_lag="AUTO").multivariate(data)
+    assert len(calls) == data.n_processes
+
+
+@pytest.mark.parametrize("estimator", ["gaussian", "kraskov", "kernel"])
+@pytest.mark.parametrize("statistic", ["peak", "lag"])
+def test_copies_keep_the_auto_scan(estimator, statistic):
+    data = _mixed(300)
+    spi = TimeLaggedMutualInfo(estimator=estimator, max_lag="AUTO",
+                               statistic=statistic)
+    A = spi.multivariate(data)
+    for twin in (copy.deepcopy(spi), pickle.loads(pickle.dumps(spi))):
+        assert (twin.identifier, twin.labels) == (spi.identifier, spi.labels)
+        np.testing.assert_array_equal(twin.multivariate(data), A)
+        np.testing.assert_array_equal(twin.multivariate(_mixed(300)), A)
+
+
+@pytest.mark.parametrize("estimator", ["gaussian", "kraskov", "kernel"])
+def test_auto_is_not_appropriate_for_a_constant_process(estimator):
+    X = _series()
+    X[1] = 0.1
+    data = unchecked_data(X)
+    spi = TimeLaggedMutualInfo(estimator=estimator, max_lag="AUTO")
+    for i, j in ((0, 1), (1, 0)):
+        with pytest.raises(NotAppropriate, match="process 1 is constant"):
+            spi.bivariate(data, i=i, j=j)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        A = spi.multivariate(data)
+    clean = np.zeros((3, 3), dtype=bool)
+    clean[0, 2] = clean[2, 0] = True
+    np.testing.assert_array_equal(np.isfinite(A), clean)
+    with pytest.raises(NotAppropriate, match="is constant"):
+        spi.multivariate(unchecked_data(np.ones((2, 100))))
+
+
+@pytest.mark.parametrize("kwargs, T, match", [
+    (dict(estimator="gaussian"), 6, "lag of 10 .* T = 6 "),
+    (dict(estimator="kraskov"), 10, "lag of 10 .* T = 10 "),
+    (dict(estimator="kernel"), 10, "lag of 10 .* T = 10 "),
+    (dict(estimator="gaussian"), 12, "n = 2 samples .* up to 10 samples later"),
+    (dict(estimator="kraskov"), 14, r"N=4 .* At lag 1 of 1 to 10, with "
+     r"T - R = 14 - 10 = 4 sample pairs, where R = 10 is the longest lag"),
+])
+def test_auto_is_not_appropriate_for_a_short_series(kwargs, T, match):
+    data = _data(np.random.default_rng(5).standard_normal((2, T)))
+    spi = TimeLaggedMutualInfo(max_lag="AUTO", **kwargs)
+    for refused in (lambda: spi.bivariate(data, i=0, j=1),
+                    lambda: spi.multivariate(data)):
+        with pytest.raises(NotAppropriate) as err:
+            refused()
+        assert re.search(match, str(err.value).replace("(", ""))
+
+
+def test_an_auto_refusal_names_the_reach_of_its_pair():
+    data = _mixed()
+    spi = TimeLaggedMutualInfo(max_lag="AUTO", estimator="kraskov",
+                               dyn_corr_excl=300)
+    reach = _grid(data.to_numpy(squeeze=True), 0, 1)[-1]
+    assert reach > 10
+    with pytest.raises(NotAppropriate, match=(
+            rf"At lag 1 of 1 to {reach}, with T - R = 600 - {reach} = "
+            rf"{600 - reach} sample pairs, where R = {reach} is the longest")):
+        spi.bivariate(data, i=0, j=1)
+
+
+def test_auto_through_the_calculator(tmp_path):
+    rng = np.random.default_rng(2)
+    x = _smooth(rng, 625, 15)
+    X = [x[25:], x[:-25] ** 2 + 0.1 * rng.standard_normal(600),
+         rng.standard_normal(600)]
+    calc = _calculator(tmp_path, X, [
+        dict(estimator="kraskov", max_lag="AUTO", dyn_corr_excl="AUTO"),
+        dict(estimator="kraskov", max_lag="AUTO", statistic="lag")])
+    assert not calc.errors and not calc.not_appropriate
+    peak = calc.table["tlmi_peak_L-AUTO_kraskov_NN-4_DCE-AUTO"].to_numpy(dtype=float)
+    lag = calc.table["tlmi_lag_L-AUTO_kraskov_NN-4"].to_numpy(dtype=float)
+    # Row = source, column = target.
+    assert np.nanargmax(peak) == 1
+    assert 20 <= lag[0, 1] <= 30
+
+
+def test_no_bundled_config_has_a_scan():
+    configs = [f for f in (files("pyspi") / "configs").iterdir()
+               if f.name.endswith(".yaml")]
+    assert configs
+    for config in configs:
+        for module in yaml.safe_load(config.read_text(encoding="utf-8")).values():
+            entry = (module or {}).get("TimeLaggedMutualInfo") or {}
+            for kwargs in entry.get("configs") or []:
+                assert not {"max_lag", "statistic"} & set(kwargs or {})
