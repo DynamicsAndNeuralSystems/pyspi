@@ -67,7 +67,7 @@ TIMING_IN_FULL = {
 }
 PROFILE_IN_FULL = {
     "edge_excessvar", "edge_topshare_f-0-05", "edge_acf1",
-    "tailasym_q-0-95", "tailasym_q-0-9",
+    "tailasym_q-0-95", "tailasym_q-0-9", "swc_sd_w-50",
 }
 # One-ended SPIs whose scale runs the other way: lower means stronger.
 INVERTED_IN_FULL = {
@@ -302,6 +302,23 @@ def test_every_spi_has_one_module_label(entries_by_config):
         if sum(_is_module_label(l) for l in merged.labels) != 1
     ]
     assert not bad, "\n".join(bad)
+
+
+# SPIs added to `full` after the modules were assigned. A module code is an
+# assignment, not a property of the class, so a config added to a class whose
+# entry has a module code must set MXX itself.
+ADDED_WITHOUT_A_MODULE = {
+    "swc_rms_w-50", "swc_sd_w-50",
+}
+
+
+def test_spis_added_since_carry_no_module(labels_by_config):
+    """A new config of a class does not inherit the class entry's module."""
+    full = labels_by_config["full"]
+    assert ADDED_WITHOUT_A_MODULE <= set(full)
+    wrong = {ident: sorted(set(full[ident]) & LABEL_AXES["module"])
+             for ident in ADDED_WITHOUT_A_MODULE if "MXX" not in full[ident]}
+    assert not wrong, wrong
 
 
 def test_unsigned_is_not_a_label(labels_by_config):

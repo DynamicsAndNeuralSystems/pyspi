@@ -1,7 +1,7 @@
-# benchmarked_p80: about the cheapest 80% of the 231 SPIs in `full`, ranked by
-# amortized cost (SPIs that share a cache split its cost) at M = 16, T = 1000
-# on one core, with cache groups kept whole.
-# Current set: 185 SPIs (of the 231 in `full`).
+# benchmarked_p80: about the cheapest 80% of the 231 SPIs in the `full` of
+# pyspi 3.0, ranked by amortized cost (SPIs that share a cache split its cost)
+# at M = 16, T = 1000 on one core, with cache groups kept whole.
+# Current set: 185 SPIs (of the 231 in the `full` of pyspi 3.0).
 #
 .statistics.basic:
   Covariance:

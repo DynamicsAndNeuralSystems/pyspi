@@ -133,6 +133,24 @@
           - antisymmetric
           - signed
 
+  # Correlation in short sliding windows: its typical size (rms) and its
+  # variability along the record (sd)
+  SlidingWindowCorrelation:
+    labels:
+      - undirected
+      - linear
+      - bivariate
+      - time-dependent
+      - MXX
+    dependencies:
+    configs:
+      - statistic: rms
+        w: 50
+      - statistic: sd
+        w: 50
+        labels:
+          - profile
+
 # Distance-based statistics
 .statistics.distance:
   # Pairwise distance

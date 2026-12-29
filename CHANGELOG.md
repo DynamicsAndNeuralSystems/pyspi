@@ -41,6 +41,22 @@
   What still grows with the square of the number of processes is the cached result, real and on the non-negative frequencies (0.11 GB for 60 × 1000).
   Values are unchanged, bit for bit, so `COMPUTATION_VERSION` is unchanged.
 
+### Added
+
+- **2 new SPIs in `full`**, which goes from 231 to 233.
+  They are in no other bundled config.
+  No existing identifier or value changes, so `COMPUTATION_VERSION` is unchanged.
+  Both carry the module code `MXX`: the modules are the assignments of Cliff et al. (2023), which did not include them.
+  - **`SlidingWindowCorrelation`** (2): `swc_rms_w-50` and `swc_sd_w-50`, the root-mean-square size and the standard deviation of Pearson's correlation over sliding windows of 50 samples (Sakoğlu et al. 2010; Hutchison et al. 2013).
+    They respond to relationships that exist only locally, such as coupling that comes and goes or changes sign.
+    Both are undirected and unsigned; `swc_sd_w-50` is a `profile`.
+    A series shorter than 100 samples is not appropriate.
+
+References:
+
+- Hutchison, R. M. et al. (2013). *NeuroImage* 80, 360.
+- Sakoğlu, Ü. et al. (2010). *MAGMA* 23, 351.
+
 ## 3.0.1 (2026-11-30)
 
 A patch release.

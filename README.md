@@ -90,18 +90,18 @@ The [walkthrough tutorials](https://time-series-features.gitbook.io/pyspi/instal
 
 ## Choosing an SPI set
 
-Computing all 231 SPIs is expensive, and cost grows steeply in both the number of processes *M* and the series length *T*.
+Computing all 233 SPIs is expensive, and cost grows steeply in both the number of processes *M* and the series length *T*.
 `config=` takes either a bundled name or a path to your own YAML:
 
 | `config=` | SPIs | Use when |
 |:----------|-----:|:---------|
-| `"full"` (default) | 231 | You want everything and can afford it. |
-| `"benchmarked_p99"` | 229 | Everything except `bary_softdtw_corr` and `gpfit_RBF`, which cost more than the other 229 together. |
+| `"full"` (default) | 233 | You want everything and can afford it. |
+| `"benchmarked_p99"` | 229 | Everything in the 3.0 `full` except `bary_softdtw_corr` and `gpfit_RBF`, which cost more than the other 229 together. |
 | `"benchmarked_p95"` | 213 | p90 plus costlier settings of its methods. |
 | `"benchmarked_p90"` | 207 | Large batches. |
 | `"benchmarked_p80"` | 185 | Cost-constrained sweeps. |
 
-Each `benchmarked_p<N>` set holds about the cheapest *N*% of the SPIs in `full`.
+Each `benchmarked_p<N>` set holds about the cheapest *N*% of the 231 SPIs that `full` had in 3.0; the SPIs added since are in `full` only.
 [SPI Subsets](https://time-series-features.gitbook.io/pyspi/information-about-pyspi/spis/spi-subsets) explains how they were chosen and describes the other bundled sets; [Creating a reduced SPI set](https://time-series-features.gitbook.io/pyspi/installing-and-using-pyspi/usage/advanced-usage/creating-a-reduced-spi-set) shows how to build your own.
 For large batches of datasets, see [Running at scale](https://time-series-features.gitbook.io/pyspi/installing-and-using-pyspi/usage/advanced-usage/distributing-calculations-on-a-cluster).
 
