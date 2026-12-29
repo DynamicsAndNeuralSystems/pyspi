@@ -1012,6 +1012,8 @@
   "lagcorr_lag_L-10",
   "lagcorr_peak_L-10",
   "lagcorr_asym_L-10",
+  "swc_rms_w-50",
+  "swc_sd_w-50",
   "pdist_cityblock",
   "pdist_chebyshev",
   "pdist_canberra",

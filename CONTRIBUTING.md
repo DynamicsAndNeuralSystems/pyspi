@@ -129,6 +129,7 @@ A note on where pyspi differs from an upstream implementation is worth keeping.
 The bundled configs live in `pyspi/configs/`.
 Each class entry carries its labels: directedness (`directed`, `undirected` or `antisymmetric`), `linear` or `nonlinear`, `bivariate` or `multivariate`, `contemporaneous`, `time-dependent` or `frequency-dependent`, and one module code (`M01` to `M14`).
 An SPI not assigned to a module carries the code `MXX` instead.
+The module codes are the assignments of the pyspi paper (Cliff et al. 2023), not properties of a class, so an SPI added since carries `MXX`: a new class in its class entry, and a new config of a class whose entry has a module code in that config's own labels.
 Each config entry adds the labels that depend on its parameters.
 Merged with the class's own labels, every SPI ends up with exactly one label from each of these groups, spelled as here.
 One more group says what an SPI's value is, and every SPI carries exactly one of its labels: `strength`, `timing` or `profile`.

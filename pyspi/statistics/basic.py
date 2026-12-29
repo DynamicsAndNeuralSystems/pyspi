@@ -18,6 +18,9 @@ from pyspi.base import (
 )
 from pyspi.utils import acf, require_int
 
+# Largest working array of the sliding-window correlations, in values.
+_SWC_BLOCK_VALUES = 2**22
+
 
 def _spearman_matrix(Z):
     """
@@ -1088,3 +1091,162 @@ class LaggedCorrelation(Undirected, Signed):
             C = C ** 2
         np.fill_diagonal(C, np.nan)
         return C
+
+
+class SlidingWindowCorrelation(Undirected, Unsigned):
+    """
+    Size or variability of the correlation in short sliding windows [1]_ [2]_.
+
+    ``r_s`` is Pearson's correlation of the two series over the ``w``
+    consecutive samples that start at ``s``, for every ``s = 0 .. T - w``
+    (step 1). A window in which either series is constant has no correlation
+    and is left out. The statistics summarise ``r_s`` over the windows:
+
+    ``rms``
+        ``sqrt(mean_s r_s^2)``, in ``[0, 1]``: the typical size of the local
+        correlation, whatever its sign. A ``strength``.
+    ``sd``
+        ``sqrt(mean_s (r_s - mean_s r_s)^2)``, in ``[0, 1]``: how much the
+        local correlation varies along the record. A ``profile``.
+
+    Each window removes its own means and variances, so the SPI captures
+    relationships that exist only locally and cancel or vanish over the whole
+    record: coupling that comes and goes, coupling whose sign flips, and two
+    series whose levels shift at the same moments by unrelated amounts.
+    :class:`~pyspi.statistics.misc.EdgeTimeSeries` also addresses coupling
+    that changes over time, but from the products of the two series z-scored
+    once over the whole record, with no windows: a shift in level or variance
+    enters its products, whereas here it affects only the windows that
+    contain it. ``EdgeTimeSeries`` also subtracts the value expected of a
+    Gaussian pair with the same overall correlation; nothing is subtracted
+    here.
+
+    Independent series give a positive ``rms`` (about ``1/sqrt(w - 1)`` for
+    white noise, more for autocorrelated series), and windowed correlations
+    fluctuate even when the coupling is stationary [3]_, so compare values
+    with each other or with surrogates, not with zero.
+
+    Undirected and unsigned: symmetric, non-negative, and unchanged by
+    shifting or scaling either series. NaN when either series has a non-finite
+    sample. Not appropriate (``NotAppropriate``, NaN in a Calculator table)
+    when ``T < 2 w``, and for a pair with no window in which both series vary.
+    The identifier is ``swc_<statistic>_w-<w>``, e.g. ``swc_rms_w-50``.
+
+    References
+    ----------
+    .. [1] Ü. Sakoğlu, G. D. Pearlson, K. A. Kiehl, Y. M. Wang,
+           A. M. Michael, V. D. Calhoun, "A method for evaluating dynamic
+           functional network connectivity and task-modulation: application to
+           schizophrenia", Magnetic Resonance Materials in Physics, Biology
+           and Medicine 23(5-6), 351-366 (2010).
+    .. [2] R. M. Hutchison, T. Womelsdorf, E. A. Allen, P. A. Bandettini,
+           V. D. Calhoun, et al., "Dynamic functional connectivity: Promise,
+           issues, and interpretations", NeuroImage 80, 360-378 (2013).
+    .. [3] R. Hindriks, M. H. Adhikari, Y. Murayama, M. Ganzetti, D. Mantini,
+           N. K. Logothetis, G. Deco, "Can sliding-window correlations reveal
+           dynamic functional connectivity in resting-state fMRI?",
+           NeuroImage 127, 242-256 (2016).
+
+    Parameters
+    ----------
+    statistic : str, optional
+        ``'rms'`` or ``'sd'``, as above. Default: ``'rms'``.
+    w : int, optional
+        Window length in samples, at least 4. Default: 50.
+    """
+
+    name = "Sliding-window correlation"
+    identifier = "swc"
+    labels = ["basic", "undirected", "linear", "temporal"]
+
+    _STATISTICS = ("rms", "sd")
+
+    def __init__(self, statistic="rms", w=50):
+        if statistic not in self._STATISTICS:
+            raise ValueError(
+                f"statistic must be one of {self._STATISTICS}, got {statistic!r}.")
+        self._statistic = statistic
+        self._w = require_int("w", w, minimum=4)
+        self.identifier = f"swc_{statistic}_w-{self._w}"
+        # The spread of r_s over time is not a strength (the default kind).
+        self.labels = SlidingWindowCorrelation.labels + (
+            ["profile"] if statistic == "sd" else [])
+
+    def _window_moments(self, Z):
+        """
+        Number, mean and summed squared deviation of ``r_s``, each ``M x M``.
+
+        Every window is centred directly rather than by differencing running
+        sums, which lose precision when the level drifts. The windows are
+        taken in blocks to bound memory.
+        """
+        M, T = Z.shape
+        w = self._w
+        windows = np.lib.stride_tricks.sliding_window_view(Z, w, axis=1)
+        # Changes of value up to each sample: a window with none is constant.
+        changes = np.zeros((M, T), dtype=np.int64)
+        np.cumsum(np.diff(Z, axis=1) != 0, axis=1, out=changes[:, 1:])
+        varies = changes[:, w - 1:] > changes[:, :T - w + 1]
+
+        n, mean, ssd = (np.zeros((M, M)) for _ in range(3))
+        step = max(1, _SWC_BLOCK_VALUES // (M * max(M, w)))
+        for s in range(0, T - w + 1, step):
+            U = windows[:, s:s + step].transpose(1, 0, 2)  # (window, M, w)
+            U = U - U.mean(axis=2, keepdims=True)
+            norm = np.sqrt(np.einsum("smt,smt->sm", U, U))
+            ok = varies[:, s:s + step].T & (norm > 0)
+            U /= np.where(ok, norm, 1.0)[..., None]
+            U[~ok] = 0.0
+            R = np.clip(U @ U.transpose(0, 2, 1), -1.0, 1.0)
+            defined = ok[:, :, None] & ok[:, None, :]
+
+            # Merge this block's moments into the running ones.
+            k = defined.sum(axis=0)
+            block_mean = R.sum(axis=0) / np.maximum(k, 1)
+            R -= block_mean
+            R *= defined
+            total = np.maximum(n + k, 1)
+            delta = block_mean - mean
+            ssd += np.einsum("sij,sij->ij", R, R) + delta**2 * n * k / total
+            mean += delta * k / total
+            n += k
+        return n, mean, ssd
+
+    def _matrix(self, Z):
+        Z = np.asarray(Z, dtype=float)
+        M, T = Z.shape
+        w = self._w
+        if T < 2 * w:
+            raise NotAppropriate(
+                f"Sliding-window correlation with w = {w} needs T >= 2 w = "
+                f"{2 * w} samples; got T = {T}.")
+        finite = np.isfinite(Z).all(axis=1)
+        n, mean, ssd = self._window_moments(np.where(finite[:, None], Z, 0.0))
+        value = ssd / np.maximum(n, 1)
+        if self._statistic == "rms":
+            value += mean**2
+        value = np.sqrt(value)
+
+        def compute(i, j):
+            if not (finite[i] and finite[j]):
+                return np.nan
+            if n[i, j] == 0:
+                raise NotAppropriate(
+                    f"none of the {T - w + 1} windows of w = {w} samples has "
+                    f"a defined correlation: at least one of the two series "
+                    f"is constant in each.")
+            return value[i, j]
+
+        pairs = [(i, j) for j in range(M) for i in range(j)]
+        return fill_pairwise(self.identifier, np.full((M, M), np.nan), pairs,
+                             compute, mirror=True)
+
+    @parse_bivariate
+    def bivariate(self, data, i=None, j=None):
+        Z = data.to_numpy(squeeze=True)[[min(i, j), max(i, j)]]
+        return float(self._matrix(Z)[0, 1])
+
+    @parse_multivariate
+    def multivariate(self, data):
+        """Every pair at once, from the normalised windows of all series."""
+        return self._matrix(data.to_numpy(squeeze=True))
