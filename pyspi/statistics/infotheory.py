@@ -2460,6 +2460,12 @@ class _WindowFeatureMutualInfo(InfoTheoryBase):
             if complete:
                 R = np.corrcoef(rows, columns)[:M, M:]
                 MI = _gaussian_mi_from_r(R)
+                if rows is columns:
+                    # The same variables on both sides: [i, j] and [j, i] are
+                    # then equal only to rounding, since BLAS sums them in a
+                    # different order, so the upper triangle is mirrored.
+                    MI = np.triu(MI, 1)
+                    MI = MI + MI.T
                 np.fill_diagonal(MI, np.nan)
                 return MI
         # Pair by pair, so that one undefined process costs only its own pairs.
