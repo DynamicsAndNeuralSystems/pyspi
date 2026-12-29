@@ -8,7 +8,6 @@
       - signed
       - multivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - estimator: EmpiricalCovariance
@@ -22,7 +21,6 @@
       - signed
       - multivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - estimator: EmpiricalCovariance
@@ -40,7 +38,6 @@
       - signed
       - bivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - squared: False
@@ -51,7 +48,6 @@
       - directed
       - nonlinear
       - bivariate
-      - M14
     dependencies:
     configs:
       - tau: 0
@@ -67,7 +63,6 @@
       - linear
       - bivariate
       - time-dependent
-      - M14
     dependencies:
     configs:
       - statistic: lag
@@ -141,7 +136,6 @@
       - linear
       - bivariate
       - time-dependent
-      - MXX
     dependencies:
     configs:
       - statistic: rms
@@ -162,7 +156,6 @@
       - bivariate
       - contemporaneous
       - inverted
-      - MXX
     dependencies:
     configs:
       - metric: "cityblock"
@@ -177,7 +170,6 @@
       - nonlinear
       - bivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - biased: False
@@ -190,7 +182,6 @@
       - nonlinear
       - bivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
 
@@ -201,7 +192,6 @@
       - nonlinear
       - bivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - biased: False
@@ -214,7 +204,6 @@
       - nonlinear
       - bivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
 
@@ -225,7 +214,6 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
     dependencies:
     configs:
       - max_lag: 1
@@ -238,7 +226,6 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
     dependencies:
     configs:
       - max_lag: 1
@@ -252,7 +239,6 @@
       - bivariate
       - time-dependent
       - inverted
-      - M10
     dependencies:
     configs:
       - global_constraint: null
@@ -267,7 +253,6 @@
       - bivariate
       - time-dependent
       - inverted
-      - MXX
     dependencies:
     configs:
       - metric: "euclidean"
@@ -285,7 +270,6 @@
       - bivariate
       - time-dependent
       - inverted
-      - M10
     dependencies:
     configs:
       - global_constraint: null
@@ -299,7 +283,6 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M10
     dependencies:
     configs:
       - global_constraint: null
@@ -318,12 +301,8 @@
     configs:
       - mode: dtw
         statistic: corr
-        labels:
-          - M09
       - mode: softdtw
         statistic: corr
-        labels:
-          - M09
 
   # Matrix-profile distance (MPdist): how few subsequences two series share,
   # wherever they occur
@@ -334,7 +313,6 @@
       - bivariate
       - time-dependent
       - inverted
-      - MXX
     dependencies:
     configs:
       - m: 50
@@ -349,7 +327,6 @@
       - bivariate
       - contemporaneous
       - inverted
-      - M02
     dependencies:
     configs:
 
@@ -361,7 +338,6 @@
       - bivariate
       - contemporaneous
       - inverted
-      - M02
     dependencies:
     configs:
 
@@ -373,7 +349,6 @@
       - bivariate
       - contemporaneous
       - inverted
-      - M14
     dependencies:
     configs:
 
@@ -384,7 +359,6 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
     dependencies:
     configs:
       - statistic: mean
@@ -410,7 +384,6 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
     dependencies:
     configs:
       - statistic: tp
@@ -428,7 +401,6 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
     dependencies:
     configs:
       - statistic: L
@@ -455,7 +427,6 @@
       - linear
       - signed
       - time-dependent
-      - M14
     dependencies:
     configs:
       - k: 1
@@ -489,7 +460,6 @@
       - bivariate
       - contemporaneous
       - inverted
-      - M14
     configs:
       - estimator: kozachenko
       - estimator: kernel
@@ -502,7 +472,6 @@
       - bivariate
       - contemporaneous
       - inverted
-      - M14
     configs:
       - estimator: kozachenko
       - estimator: kernel
@@ -514,7 +483,6 @@
       - bivariate
       - time-dependent
       - inverted
-      - M03
     configs:
       - estimator: gaussian
       - estimator: kozachenko
@@ -526,7 +494,6 @@
       - time-dependent
       - bivariate
       - inverted
-      - MXX
     configs:
       - estimator: gaussian
         history_length: 1
@@ -550,7 +517,6 @@
       - directed
       - bivariate
       - time-dependent
-      - M03
     configs:
       - estimator: gaussian
       - estimator: kraskov
@@ -562,11 +528,8 @@
       - undirected
       - bivariate
       - time-dependent
-      - M14
     configs:
       - estimator: gaussian
-        labels:
-          - M05
       - estimator: kozachenko
       - estimator: kernel
 
@@ -576,7 +539,6 @@
       - undirected
       - bivariate
       - contemporaneous
-      - M14
     configs:
       - estimator: gaussian
 
@@ -601,7 +563,6 @@
       - directed
       - bivariate
       - time-dependent
-      - M14
     configs:
       - estimator: gaussian
 
@@ -624,8 +585,6 @@
         estimator: kraskov
         prop_k: 4
         dyn_corr_excl: AUTO
-        labels:
-          - MXX
 
       - statistic: lag
         max_lag: 10
@@ -633,7 +592,6 @@
         prop_k: 4
         labels:
           - timing
-          - MXX
 
   # Feature-based mutual information: from a feature of the source in a sliding
   # window (lag-1 autocorrelation or standard deviation) to the target's next value
@@ -642,7 +600,6 @@
       - directed
       - bivariate
       - time-dependent
-      - MXX
     configs:
       - feature: acf1
         window: 50
@@ -667,7 +624,6 @@
       - undirected
       - bivariate
       - time-dependent
-      - MXX
     configs:
       - feature: acf1
         window: 50
@@ -683,7 +639,6 @@
       - directed
       - bivariate
       - time-dependent
-      - M04
     configs:
       - estimator: kraskov
         prop_k: 4
@@ -718,33 +673,24 @@
       - estimator: kernel
         kernel_width: 0.25
         k_history: 1
-        labels:
-          - M14
 
       - estimator: kernel
         kernel_width: 0.25
         k_history: 1
         dyn_corr_excl: AUTO
-        labels:
-          - M14
 
       - estimator: gaussian
         auto_embed_method: MAX_CORR_AIS
         k_search_max: 10
         tau_search_max: 2
-        labels:
-          - M05
 
       - estimator: gaussian
         k_history: 1
         l_history: 1
-        labels:
-          - M05
       - estimator: symbolic
         k_history: 3
         labels:
           - nonlinear
-          - M05
 
   # Integrated information
   IntegratedInformation:
@@ -753,7 +699,6 @@
       - linear
       - bivariate
       - time-dependent
-      - M05
     dependencies: 
     configs:
       - phitype: "star"
@@ -771,7 +716,6 @@
       - antisymmetric
       - bivariate
       - frequency-dependent
-      - M01
     dependencies:
     configs:
       - fs: 1
@@ -789,7 +733,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - M12
     dependencies:
     configs:
       - fs: 1
@@ -818,7 +761,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - MXX
     dependencies:
     configs:
       - nperseg: null
@@ -830,7 +772,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - M12
     dependencies:
     configs:
       - fs: 1
@@ -860,7 +801,6 @@
       - signed
       - bivariate
       - frequency-dependent
-      - M01
     dependencies:
     configs:
       - fmin: 0
@@ -879,7 +819,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - M10
     dependencies:
     configs:
       - fs: 1
@@ -892,14 +831,10 @@
 
       - fs: 1
         statistic: max
-        labels:
-          - M12
 
       - fmin: 0
         fmax: 0.25
         statistic: max
-        labels:
-          - M12
 
       - fmin: 0.25
         fmax: 0.5
@@ -912,7 +847,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - MXX
     dependencies:
     configs:
 
@@ -927,18 +861,12 @@
     dependencies:
     configs:
       - fs: 1
-        labels:
-          - M14
 
       - fmin: 0
         fmax: 0.25
-        labels:
-          - M01
 
       - fmin: 0.25
         fmax: 0.5
-        labels:
-          - M01
 
 
   # Weighted phase lag index
@@ -952,18 +880,12 @@
     dependencies:
     configs:
       - fs: 1
-        labels:
-          - M14
 
       - fmin: 0
         fmax: 0.25
-        labels:
-          - M01
 
       - fmin: 0.25
         fmax: 0.5
-        labels:
-          - M01
 
 
   # Debiased squared phase lag index
@@ -976,18 +898,12 @@
     dependencies:
     configs:
       - fs: 1
-        labels:
-          - M12
 
       - fmin: 0
         fmax: 0.25
-        labels:
-          - M12
 
       - fmin: 0.25
         fmax: 0.5
-        labels:
-          - M12
 
   # Debiased squared weighted phase-lag index
   DebiasedSquaredWeightedPhaseLagIndex:
@@ -999,18 +915,12 @@
     dependencies:
     configs:
       - fs: 1
-        labels:
-          - M12
 
       - fmin: 0
         fmax: 0.25
-        labels:
-          - M12
 
       - fmin: 0.25
         fmax: 0.5
-        labels:
-          - M12
 
   # Directed coherence
   DirectedCoherence:
@@ -1019,7 +929,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - M06
     dependencies:
     configs:
       - fs: 1
@@ -1048,7 +957,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - M06
     dependencies:
     configs:
       - method: nonparametric
@@ -1085,45 +993,33 @@
         fmin: 0
         fmax: 0.5
         statistic: mean
-        labels:
-          - M05
 
       - method: parametric
         fmin: 0
         fmax: 0.25
         statistic: mean
-        labels:
-          - M05
 
       - fmin: 0.25
         fmax: 0.5
         method: parametric
         statistic: mean
-        labels:
-          - M05
 
       - fs: 1
         order: 1
         method: parametric
         statistic: mean
-        labels:
-          - M05
 
       - fmin: 0
         fmax: 0.25
         order: 1
         method: parametric
         statistic: mean
-        labels:
-          - M05
 
       - fmin: 0.25
         fmax: 0.5
         order: 1
         method: parametric
         statistic: mean
-        labels:
-          - M05
 
       - fs: 1
         order: 20
@@ -1145,45 +1041,33 @@
       - fs: 1
         method: parametric
         statistic: max
-        labels:
-          - M05
 
       - fmin: 0
         fmax: 0.25
         method: parametric
         statistic: max
-        labels:
-          - M05
 
       - fmin: 0.25
         fmax: 0.5
         method: parametric
         statistic: max
-        labels:
-          - M05
 
       - fs: 1
         order: 1
         method: parametric
         statistic: max
-        labels:
-          - M05
 
       - fmin: 0
         fmax: 0.25
         order: 1
         method: parametric
         statistic: max
-        labels:
-          - M05
 
       - fmin: 0.25
         fmax: 0.5
         order: 1
         method: parametric
         statistic: max
-        labels:
-          - M05
 
       - fs: 1
         order: 20
@@ -1212,7 +1096,6 @@
       - signed
       - frequency-dependent
       - bivariate
-      - M08
     dependencies:
     configs:
       - fs: 1
@@ -1230,7 +1113,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - MXX
     dependencies:
     configs:
       - fs: 1
@@ -1250,7 +1132,6 @@
       - nonlinear
       - bivariate
       - frequency-dependent
-      - M11
     dependencies:
     configs:
       - phase_band: [0.01, 0.05]
@@ -1270,7 +1151,6 @@
       - bivariate
       - contemporaneous
       - inverted
-      - M14
     dependencies:
     configs:
       - kernel: DotProduct
@@ -1282,7 +1162,6 @@
       - linear
       - bivariate
       - time-dependent
-      - M13
     dependencies:
     configs:
       - method: johansen
@@ -1375,7 +1254,6 @@
       - linear
       - bivariate
       - time-dependent
-      - M11
     dependencies:
     configs:
       - orth: False
@@ -1418,7 +1296,6 @@
         fmax: 0.5
         labels:
           - signed
-          - MXX
 
       - orth: True
         log: False
@@ -1428,7 +1305,6 @@
         fmax: 0.5
         labels:
           - signed
-          - MXX
 
   # Edge time series (coupling nonstationarity)
   EdgeTimeSeries:
@@ -1439,7 +1315,6 @@
       - profile
       - bivariate
       - time-dependent
-      - M11
     dependencies:
     configs:
       - statistic: excessvar
@@ -1454,7 +1329,6 @@
       - nonlinear
       - bivariate
       - contemporaneous
-      - MXX
     dependencies:
     configs:
       - terms: 6
@@ -1470,7 +1344,6 @@
       - linear
       - multivariate
       - time-dependent
-      - M05
     dependencies:
     configs:
       - order: 1
@@ -1484,7 +1357,6 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
     dependencies:
     configs:
       - order: bic
@@ -1504,7 +1376,6 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
     dependencies:
     configs:
       - order: bic
@@ -1524,7 +1395,6 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
     dependencies:
     configs:
       - order: bic
@@ -1544,7 +1414,6 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M12
     dependencies:
     configs:
       - order: bic
@@ -1565,7 +1434,6 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
     dependencies:
     configs:
       - statistic: strength
@@ -1596,7 +1464,6 @@
       - profile
       - bivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - quantile: 0.95

@@ -8,7 +8,6 @@
       - signed
       - multivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - estimator: EmpiricalCovariance
@@ -23,7 +22,6 @@
       - bivariate
       - time-dependent
       - inverted
-      - M10
     dependencies:
     configs:
       - global_constraint: itakura
@@ -40,8 +38,6 @@
     configs:
       - mode: dtw
         statistic: corr
-        labels:
-          - M09
 
 # Causal inference statistics
 .statistics.causal:
@@ -54,7 +50,6 @@
       - bivariate
       - contemporaneous
       - inverted
-      - M02
     dependencies:
     configs:
 
@@ -68,7 +63,6 @@
       - linear
       - bivariate
       - time-dependent
-      - M03
     configs:
       - estimator: gaussian
 
@@ -79,7 +73,6 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M04
     configs:
       - estimator: kraskov
         prop_k: 4
@@ -96,7 +89,6 @@
       - linear
       - bivariate
       - time-dependent
-      - M05
     dependencies: 
     configs:
       - phitype: 'star'
@@ -111,7 +103,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - M12
     dependencies:
     configs:
       - fs: 1
@@ -124,7 +115,6 @@
       - signed
       - bivariate
       - frequency-dependent
-      - M01
     dependencies:
     configs:
       - fmin: 0
@@ -142,8 +132,6 @@
     configs:
       - fs: 1
         statistic: mean
-        labels:
-          - M14
 
   # Spectral Granger causality
   SpectralGrangerCausality:
@@ -152,7 +140,6 @@
       - linear
       - bivariate
       - frequency-dependent
-      - M06
     dependencies:
     configs:
       - method: nonparametric
@@ -170,7 +157,6 @@
       - signed
       - frequency-dependent
       - bivariate
-      - M08
     dependencies:
     configs:
       - fs: 1
@@ -184,7 +170,6 @@
       - linear
       - bivariate
       - time-dependent
-      - M13
     dependencies:
     configs:
       - method: aeg
@@ -203,7 +188,6 @@
       - signed
       - bivariate
       - time-dependent
-      - M11
     dependencies:
     configs:
       - orth: False

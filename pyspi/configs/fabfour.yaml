@@ -8,7 +8,6 @@
       - signed
       - multivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - estimator: EmpiricalCovariance
@@ -21,7 +20,6 @@
       - signed
       - bivariate
       - contemporaneous
-      - M14
     dependencies:
     configs:
       - squared: False
@@ -34,7 +32,6 @@
       - linear
       - bivariate
       - time-dependent
-      - M03
     configs:
       - estimator: gaussian
 
@@ -47,7 +44,6 @@
       - signed
       - bivariate
       - time-dependent
-      - M11
     dependencies:
     configs:
       - orth: False
