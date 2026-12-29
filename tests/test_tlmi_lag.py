@@ -683,12 +683,16 @@ def test_auto_through_the_calculator(tmp_path):
     assert 20 <= lag[0, 1] <= 30
 
 
-def test_no_bundled_config_has_a_scan():
+def test_the_scans_in_the_bundled_configs():
+    """Two scans over lags 1 to 10 in ``full`` only, and none with 'AUTO'."""
     configs = [f for f in (files("pyspi") / "configs").iterdir()
                if f.name.endswith(".yaml")]
     assert configs
     for config in configs:
-        for module in yaml.safe_load(config.read_text(encoding="utf-8")).values():
-            entry = (module or {}).get("TimeLaggedMutualInfo") or {}
-            for kwargs in entry.get("configs") or []:
-                assert not {"max_lag", "statistic"} & set(kwargs or {})
+        scans = [
+            (kwargs["statistic"], kwargs["max_lag"])
+            for module in yaml.safe_load(config.read_text(encoding="utf-8")).values()
+            for kwargs in ((module or {}).get("TimeLaggedMutualInfo") or {}).get("configs") or []
+            if {"max_lag", "statistic"} & set(kwargs or {})]
+        expected = [("peak", 10), ("lag", 10)] if config.name == "full.yaml" else []
+        assert scans == expected, config.name

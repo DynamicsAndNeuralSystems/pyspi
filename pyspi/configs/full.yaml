@@ -594,7 +594,8 @@
         kernel_width: 0.25
         dyn_corr_excl: AUTO
 
-  # Time-lagged mutual information
+  # Time-lagged mutual information: at lag 1, and the peak over lags 1 to 10 and
+  # the lag of that peak
   TimeLaggedMutualInfo:
     labels:
       - directed
@@ -617,6 +618,22 @@
       - estimator: kernel
         kernel_width: 0.25
         dyn_corr_excl: AUTO
+
+      - statistic: peak
+        max_lag: 10
+        estimator: kraskov
+        prop_k: 4
+        dyn_corr_excl: AUTO
+        labels:
+          - MXX
+
+      - statistic: lag
+        max_lag: 10
+        estimator: kraskov
+        prop_k: 4
+        labels:
+          - timing
+          - MXX
 
   # Transfer entropy
   TransferEntropy:
