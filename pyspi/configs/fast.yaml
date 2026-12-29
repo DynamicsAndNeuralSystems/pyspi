@@ -21,7 +21,7 @@
       - signed
       - multivariate
       - contemporaneous
-      - M14
+      - MXX
     dependencies:
     configs:
       - estimator: EmpiricalCovariance
@@ -46,7 +46,7 @@
       - directed
       - nonlinear
       - bivariate
-      - M14
+      - MXX
     dependencies:
     configs:
       - tau: 0
@@ -60,7 +60,7 @@
       - signed
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - statistic: lag
@@ -168,7 +168,7 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - statistic: L
@@ -183,7 +183,7 @@
       - linear
       - signed
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - k: 1
@@ -281,6 +281,8 @@
       - estimator: kernel
         kernel_width: 0.25
         dyn_corr_excl: AUTO
+        labels:
+          - MXX
 
   # Time-lagged mutual information
   TimeLaggedMutualInfo:
@@ -305,6 +307,8 @@
       - estimator: kernel
         kernel_width: 0.25
         dyn_corr_excl: AUTO
+        labels:
+          - MXX
 
   # Transfer entropy
   TransferEntropy:
@@ -906,7 +910,7 @@
       - profile
       - bivariate
       - time-dependent
-      - M11
+      - MXX
     dependencies:
     configs:
       - statistic: excessvar
@@ -934,7 +938,7 @@
       - linear
       - multivariate
       - time-dependent
-      - M05
+      - MXX
     dependencies:
     configs:
       - order: bic
@@ -946,7 +950,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
+      - MXX
     dependencies:
     configs:
       - order: bic
@@ -958,7 +962,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M12
+      - MXX
     dependencies:
     configs:
       - order: bic
@@ -973,7 +977,7 @@
       - signed
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - statistic: asym
@@ -988,7 +992,7 @@
       - profile
       - bivariate
       - contemporaneous
-      - M14
+      - MXX
     dependencies:
     configs:
       - quantile: 0.95

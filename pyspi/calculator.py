@@ -871,8 +871,9 @@ class Calculator:
 
         - ``"full"``: every SPI.
         - ``"fast"``: all but the slowest SPIs.
-        - ``"sonnet"``: 14 representative SPIs, one from each module
-          (M01-M14) except M07, which has no bundled SPI, and two from M14.
+        - ``"sonnet"``: 14 representative SPIs: one from each module
+          (M01-M14) except M07 and M09, which have no bundled SPI, two from
+          M14, and ``bary_dtw_corr``, which is not assigned to a module.
         - ``"fabfour"``: 4 SPIs: covariance, Spearman's correlation, directed
           information and power-envelope correlation.
         - ``"benchmarked_p80"``, ``"_p90"``, ``"_p95"``, ``"_p99"``: about

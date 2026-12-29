@@ -22,7 +22,7 @@
       - signed
       - multivariate
       - contemporaneous
-      - M14
+      - MXX
     dependencies:
     configs:
       - estimator: EmpiricalCovariance
@@ -51,7 +51,7 @@
       - directed
       - nonlinear
       - bivariate
-      - M14
+      - MXX
     dependencies:
     configs:
       - tau: 0
@@ -67,7 +67,7 @@
       - linear
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - statistic: lag
@@ -301,11 +301,11 @@
       - mode: dtw
         statistic: corr
         labels:
-          - M09
+          - MXX
       - mode: softdtw
         statistic: corr
         labels:
-          - M09
+          - MXX
 
 # Causal inference statistics
 .statistics.causal:
@@ -366,10 +366,16 @@
       - statistic: max
         embedding_dimension: 10
       - statistic: convergence
+        labels:
+          - MXX
       - statistic: convergence
         embedding_dimension: 1
+        labels:
+          - MXX
       - statistic: convergence
         embedding_dimension: 10
+        labels:
+          - MXX
 
   # Lagged convergent cross-mapping
   LaggedConvergentCrossMapping:
@@ -378,7 +384,7 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - statistic: tp
@@ -396,7 +402,7 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - statistic: L
@@ -423,7 +429,7 @@
       - linear
       - signed
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - k: 1
@@ -523,6 +529,8 @@
       - estimator: gaussian
       - estimator: kraskov
         prop_k: 4
+        labels:
+          - MXX
 
   # Stochastic interaction
   StochasticInteraction:
@@ -561,6 +569,8 @@
       - estimator: kernel
         kernel_width: 0.25
         dyn_corr_excl: AUTO
+        labels:
+          - MXX
 
   # Time-lagged mutual information
   TimeLaggedMutualInfo:
@@ -585,6 +595,8 @@
       - estimator: kernel
         kernel_width: 0.25
         dyn_corr_excl: AUTO
+        labels:
+          - MXX
 
   # Transfer entropy
   TransferEntropy:
@@ -635,7 +647,7 @@
         k_history: 1
         dyn_corr_excl: AUTO
         labels:
-          - M14
+          - MXX
 
       - estimator: gaussian
         auto_embed_method: MAX_CORR_AIS
@@ -653,7 +665,7 @@
         k_history: 3
         labels:
           - nonlinear
-          - M05
+          - MXX
 
   # Integrated information
   IntegratedInformation:
@@ -1159,7 +1171,7 @@
       - nonlinear
       - bivariate
       - frequency-dependent
-      - M11
+      - MXX
     dependencies:
     configs:
       - phase_band: [0.01, 0.05]
@@ -1328,7 +1340,7 @@
       - profile
       - bivariate
       - time-dependent
-      - M11
+      - MXX
     dependencies:
     configs:
       - statistic: excessvar
@@ -1359,7 +1371,7 @@
       - linear
       - multivariate
       - time-dependent
-      - M05
+      - MXX
     dependencies:
     configs:
       - order: 1
@@ -1373,7 +1385,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
+      - MXX
     dependencies:
     configs:
       - order: bic
@@ -1393,7 +1405,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
+      - MXX
     dependencies:
     configs:
       - order: bic
@@ -1413,7 +1425,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
+      - MXX
     dependencies:
     configs:
       - order: bic
@@ -1433,7 +1445,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M12
+      - MXX
     dependencies:
     configs:
       - order: bic
@@ -1454,7 +1466,7 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
       - statistic: strength
@@ -1485,7 +1497,7 @@
       - profile
       - bivariate
       - contemporaneous
-      - M14
+      - MXX
     dependencies:
     configs:
       - quantile: 0.95

@@ -367,7 +367,7 @@ def test_bundled_configs_construct_every_variant():
     for ident in IDENTIFIERS:
         assert ident in full
         labels = set(full[ident].labels)
-        assert {"directed", "linear", "signed", "time-dependent", "M14"} <= labels
+        assert {"directed", "linear", "signed", "time-dependent", "MXX"} <= labels
         assert ("multivariate" if "cond" in ident else "bivariate") in labels
         assert not {"bivariate", "multivariate"} <= labels
     assert set(IDENTIFIERS) <= set(Calculator(config="full").spis)

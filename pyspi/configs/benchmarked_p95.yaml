@@ -28,7 +28,7 @@
       - signed
       - multivariate
       - contemporaneous
-      - M14
+      - MXX
     dependencies:
     configs:
     - estimator: EmpiricalCovariance
@@ -55,7 +55,7 @@
       - directed
       - nonlinear
       - bivariate
-      - M14
+      - MXX
     dependencies:
     configs:
     - tau: 0
@@ -70,7 +70,7 @@
       - linear
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
     - statistic: lag
@@ -299,8 +299,12 @@
       embedding_dimension: 10
     - statistic: convergence
       embedding_dimension: 1
+      labels:
+      - MXX
     - statistic: convergence
       embedding_dimension: 10
+      labels:
+      - MXX
 
   NonlinearInterdependence:
     labels:
@@ -308,7 +312,7 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
     - statistic: L
@@ -334,7 +338,7 @@
       - linear
       - signed
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
     - k: 1
@@ -454,6 +458,8 @@
     - estimator: kernel
       kernel_width: 0.25
       dyn_corr_excl: AUTO
+      labels:
+      - MXX
 
   TimeLaggedMutualInfo:
     labels:
@@ -473,6 +479,8 @@
     - estimator: kernel
       kernel_width: 0.25
       dyn_corr_excl: AUTO
+      labels:
+      - MXX
 
   TransferEntropy:
     labels:
@@ -505,7 +513,7 @@
       k_history: 1
       dyn_corr_excl: AUTO
       labels:
-      - M14
+      - MXX
     - estimator: gaussian
       auto_embed_method: MAX_CORR_AIS
       k_search_max: 10
@@ -521,7 +529,7 @@
       k_history: 3
       labels:
       - nonlinear
-      - M05
+      - MXX
 
   IntegratedInformation:
     labels:
@@ -948,7 +956,7 @@
       - nonlinear
       - bivariate
       - frequency-dependent
-      - M11
+      - MXX
     dependencies:
     configs:
     - phase_band:
@@ -1104,7 +1112,7 @@
       - profile
       - bivariate
       - time-dependent
-      - M11
+      - MXX
     dependencies:
     configs:
     - statistic: excessvar
@@ -1133,7 +1141,7 @@
       - linear
       - multivariate
       - time-dependent
-      - M05
+      - MXX
     dependencies:
     configs:
     - order: 1
@@ -1146,7 +1154,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
+      - MXX
     dependencies:
     configs:
     - order: bic
@@ -1163,7 +1171,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
+      - MXX
     dependencies:
     configs:
     - order: bic
@@ -1180,7 +1188,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M06
+      - MXX
     dependencies:
     configs:
     - order: bic
@@ -1197,7 +1205,7 @@
       - linear
       - multivariate
       - frequency-dependent
-      - M12
+      - MXX
     dependencies:
     configs:
     - order: bic
@@ -1215,7 +1223,7 @@
       - nonlinear
       - bivariate
       - time-dependent
-      - M14
+      - MXX
     dependencies:
     configs:
     - statistic: strength
@@ -1245,7 +1253,7 @@
       - profile
       - bivariate
       - contemporaneous
-      - M14
+      - MXX
     dependencies:
     configs:
     - quantile: 0.95

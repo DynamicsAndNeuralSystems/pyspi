@@ -40,6 +40,12 @@
   Peak memory for one SPI falls from 0.55 GB to 0.24 GB for 20 processes × 1000 samples, from 3.1 GB to 0.4 GB for 60 × 1000, and from 3.3 GB to 0.6 GB for 30 × 3000.
   What still grows with the square of the number of processes is the cached result, real and on the non-negative frequencies (0.11 GB for 60 × 1000).
   Values are unchanged, bit for bit, so `COMPUTATION_VERSION` is unchanged.
+- **67 SPIs added in 3.0 are now labelled `MXX` (not assigned to a module) instead of a module code.**
+  The codes `M01` to `M14` are the module assignments of the pyspi paper (Cliff et al. 2023), which did not include these SPIs; they had inherited the code of their class or been given one when they were added.
+  By former code they are 43 from `M14`, 9 from `M06`, 5 from `M11`, 4 from `M05`, 3 from `M12`, 2 from `M09` and 1 from `M03`; the other 7 of the 74 SPIs added in 3.0 already carried `MXX`.
+  Only this label changes, in every bundled config that holds them: no identifier or value does, so `COMPUTATION_VERSION` is unchanged.
+  Filtering by a module code now returns only SPIs that the paper assigned to it: in `full`, `M14` goes from 82 SPIs to 39, `M06` from 27 to 18, `M05` from 21 to 17, `M12` from 23 to 20, `M11` from 11 to 6 and `M03` from 4 to 3, and `MXX` from 17 to 84.
+  `M09` held only `bary_dtw_corr` and `bary_softdtw_corr`, so no bundled SPI carries it now, and `filter_spis(["M09"])` raises.
 
 ## 3.0.1 (2026-11-30)
 

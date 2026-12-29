@@ -13,12 +13,15 @@ flag set by the class, only on a ``strength`` SPI that is not ``signed``.
 The labels a config writes for an SPI must also agree with the SPI itself:
 its sign with ``issigned()``, its directedness with the class trait, its
 linearity with the class where the class declares one, and each SPI carries
-exactly one module label.
+exactly one module label. ``tests/data/module_codes.json`` lists the module
+code of every SPI assigned to a module; every other SPI carries ``MXX``.
 """
 import collections
 import copy
 import importlib
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -34,6 +37,7 @@ from pyspi.calculator import (
     resolve_config,
 )
 
+MODULE_CODES = Path(__file__).parent / "data" / "module_codes.json"
 CONTRADICTORY = (
     ("linear", "nonlinear"),
     ("directed", "undirected"),
@@ -302,6 +306,23 @@ def test_every_spi_has_one_module_label(entries_by_config):
         if sum(_is_module_label(l) for l in merged.labels) != 1
     ]
     assert not bad, "\n".join(bad)
+
+
+def test_module_codes_match_the_pinned_assignments(labels_by_config):
+    """An SPI without a pinned code carries ``MXX``, whatever its class's code."""
+    pinned = json.loads(MODULE_CODES.read_text())
+    bad = []
+    for config, spis in labels_by_config.items():
+        for ident, labels in spis.items():
+            codes = [l for l in labels if _is_module_label(l)]
+            expected = pinned.get(ident, "MXX")
+            if codes != [expected]:
+                bad.append(f"{config}/{ident}: {codes}, expected {expected}")
+    assert not bad, (
+        "module codes are the assignments in tests/data/module_codes.json; "
+        "label any other SPI MXX, in its config entry if its class has a code:\n"
+        + "\n".join(bad)
+    )
 
 
 def test_unsigned_is_not_a_label(labels_by_config):

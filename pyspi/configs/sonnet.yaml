@@ -41,7 +41,7 @@
       - mode: dtw
         statistic: corr
         labels:
-          - M09
+          - MXX
 
 # Causal inference statistics
 .statistics.causal:
