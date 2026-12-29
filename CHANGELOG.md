@@ -42,7 +42,7 @@
   Values are unchanged, bit for bit, so `COMPUTATION_VERSION` is unchanged.
 - **Breaking for anyone who filters on a module code: the codes `M01` to `M14` and `MXX` are no longer SPI labels in the bundled configs.**
   The codes are the module assignments of the pyspi paper (Cliff et al. 2023).
-  Only 147 of the 244 SPIs of `full` have one, and no SPI added since the paper can get one.
+  Of the paper's 237 SPIs, 147 are among the 244 SPIs of `full`, and no SPI added since the paper can get a code.
   In 3.0.0 and 3.0.1 a further 67 SPIs, added in 3.0, carried a code that the paper did not give them.
   The paper's assignments are now listed in [`docs/paper_modules.md`](docs/paper_modules.md), which also shows how to write a config of one module's SPIs.
   `filter_spis(["M05"])` on a bundled config raises `ValueError` and points to that page.

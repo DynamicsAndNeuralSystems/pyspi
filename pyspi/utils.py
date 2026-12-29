@@ -483,8 +483,9 @@ def filter_spis(keywords, output_name = None, configfile= None):
         if codes:
             message += (
                 f" Module codes ({', '.join(codes)}) are no longer labels of the "
-                "bundled configs; docs/paper_modules.md lists the SPIs of each "
-                "module of the pyspi paper.")
+                "bundled configs; the SPIs of each module of the pyspi paper are "
+                "listed in https://github.com/DynamicsAndNeuralSystems/pyspi/"
+                "blob/main/docs/paper_modules.md")
         raise ValueError(message)
 
     # construct output file path

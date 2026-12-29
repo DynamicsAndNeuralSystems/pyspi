@@ -1,6 +1,6 @@
 # Modules of the pyspi paper
 
-The pyspi paper grouped its statistics of pairwise interactions (SPIs) into 14 modules of SPIs that behave similarly, `M01` to `M14` (Cliff et al. 2023, [doi:10.1038/s43588-023-00519-x](https://doi.org/10.1038/s43588-023-00519-x)).
+The pyspi paper grouped its 237 statistics of pairwise interactions (SPIs) into 14 modules of SPIs that behave similarly, `M01` to `M14`, by hierarchical clustering of their empirical similarity (Cliff et al. 2023, [doi:10.1038/s43588-023-00519-x](https://doi.org/10.1038/s43588-023-00519-x)).
 This page records which SPI the paper assigned to which module.
 
 pyspi 3.0.0 and 3.0.1 carried these codes as SPI labels in the bundled configs, with `MXX` for an SPI not assigned to a module.
@@ -11,14 +11,33 @@ A config of your own that still has the codes loads as before, and they are ordi
 
 ## Reading the table
 
-- The [table](#assignments) lists the 147 SPIs of `full` that the paper assigned to a module.
-  No SPI added since 2.0.2 has an assignment.
-  Ten SPIs that 2.0.2 already had are not assigned either: `ids`, `xme_gaussian_k1`, `xme_gaussian_k10`, `xme_kozachenko_k1`, `xme_kozachenko_k10`, `xme_kernel_W-0.5_k1`, `pdist_cityblock`, `pdist_chebyshev`, `pdist_canberra` and `pdist_braycurtis`.
+- The [table](#assignments) lists the 147 of the paper's 237 SPIs that are in `full`, each with the module of the paper's supplementary table of SPIs.
+  The other 90 are no longer bundled.
+- No SPI added since the paper has an assignment.
+  That includes ten that pyspi 2.0.2 already had: `ids`, `xme_gaussian_k1`, `xme_gaussian_k10`, `xme_kozachenko_k1`, `xme_kozachenko_k10`, `xme_kernel_W-0.5_k1`, `pdist_cityblock`, `pdist_chebyshev`, `pdist_canberra` and `pdist_braycurtis`.
 - SPIs are listed under their current identifiers.
   Some were renamed in 3.0: see [`spi_changes_2.0.2_to_3.0.0.md`](spi_changes_2.0.2_to_3.0.0.md), which also lists the SPIs that `full` no longer holds.
 - An assignment describes the implementation used in the paper.
   Some implementations have changed since, and with them the values: see the [CHANGELOG](../CHANGELOG.md).
 - `M07` and `M09` have no SPI in `full`.
+
+| Module | SPIs in the paper | Of them in `full` |
+|:-------|------------------:|------------------:|
+| `M01` | 13 | 10 |
+| `M02` | 2 | 2 |
+| `M03` | 7 | 3 |
+| `M04` | 5 | 5 |
+| `M05` | 21 | 17 |
+| `M06` | 42 | 18 |
+| `M07` | 12 | 0 |
+| `M08` | 6 | 3 |
+| `M09` | 3 | 0 |
+| `M10` | 17 | 13 |
+| `M11` | 6 | 6 |
+| `M12` | 26 | 20 |
+| `M13` | 11 | 11 |
+| `M14` | 66 | 39 |
+| All | 237 | 147 |
 
 ## The `sonnet` config
 
