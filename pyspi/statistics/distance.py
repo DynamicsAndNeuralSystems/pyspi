@@ -1703,6 +1703,155 @@ class GromovWasserstainTau(GromovWassersteinTau):
 
 
 # ---------------------------------------------------------------------------
+# MatrixProfileDistance: shared subsequences, in any order
+# ---------------------------------------------------------------------------
+
+# Block sizes of `_ab_ba_correlations`: windows per block, and window samples
+# held per block (16 MB of float64).
+_MPDIST_BLOCK_WINDOWS = 1024
+_MPDIST_BLOCK_SAMPLES = 2**21
+
+
+def _unit_windows(windows):
+    """
+    Each row centred and scaled to unit norm, and a mask of the constant rows.
+
+    Constant rows are returned as zeros.
+    """
+    dev = windows - windows.mean(axis=1, keepdims=True)
+    norm = np.sqrt(np.einsum("ij,ij->i", dev, dev))
+    # Rounding of the mean can leave a constant row a non-zero norm, so it is
+    # recognised by its range.
+    flat = (windows.max(axis=1) == windows.min(axis=1)) | (norm == 0)
+    dev[flat] = 0.0
+    norm[flat] = 1.0
+    dev /= norm[:, None]
+    return dev, flat
+
+
+def _ab_ba_correlations(x, y, m):
+    """
+    Highest correlation of each length-``m`` window with any of the other series.
+
+    Returns the ``len(x) - m + 1`` values for the windows of ``x``, then the
+    ``len(y) - m + 1`` values for those of ``y``. The correlation matrix is
+    formed in blocks, so memory does not grow with its size. A constant window
+    is given the correlation whose distance ``sqrt(2 m (1 - rho))`` is the one
+    defined for it: 1 with another constant window, 1/2 with any other.
+    """
+    wx = np.lib.stride_tricks.sliding_window_view(x, m)
+    wy = np.lib.stride_tricks.sliding_window_view(y, m)
+    best_x = np.full(len(wx), -np.inf)
+    best_y = np.full(len(wy), -np.inf)
+    step = min(_MPDIST_BLOCK_WINDOWS, max(1, _MPDIST_BLOCK_SAMPLES // m))
+    for a in range(0, len(wx), step):
+        ux, flat_x = _unit_windows(wx[a:a + step])
+        for b in range(0, len(wy), step):
+            uy, flat_y = _unit_windows(wy[b:b + step])
+            rho = ux @ uy.T
+            if flat_x.any() or flat_y.any():
+                rho[flat_x] = 0.5
+                rho[:, flat_y] = 0.5
+                rho[np.ix_(flat_x, flat_y)] = 1.0
+            np.maximum(best_x[a:a + step], rho.max(axis=1),
+                       out=best_x[a:a + step])
+            np.maximum(best_y[b:b + step], rho.max(axis=0),
+                       out=best_y[b:b + step])
+    return np.concatenate([best_x, best_y])
+
+
+class MatrixProfileDistance(Undirected, Unsigned):
+    """
+    Matrix-profile distance MPdist: how few subsequences two series share [1]_ [2]_.
+
+    Every length-``m`` subsequence of each series is matched to its nearest
+    subsequence, anywhere in the other series, by z-normalised Euclidean
+    distance, ``sqrt(2 m (1 - rho))`` for two subsequences with correlation
+    ``rho``. The ``2 (T - m + 1)`` nearest-neighbour distances, from ``x_i`` to
+    ``x_j`` and from ``x_j`` to ``x_i``, are pooled, and ``A[i, j]`` is the
+    k-th smallest, with ``k = ceil(percentage * 2 T)``, or the largest when
+    there are fewer than ``k``. Two series are therefore close if they share
+    enough similar subsequences, wherever these occur and in whatever order,
+    unlike the alignment distances (`DynamicTimeWarping`,
+    `LongestCommonSubsequence`), which match the series in time order.
+
+    ``k`` counts from 1, as in [1]_; stumpy's ``mpdist`` counts the same ``k``
+    from 0, so by default it returns the next larger distance. A constant
+    subsequence, which cannot be z-normalised, is at distance 0 from another
+    constant one and ``sqrt(m)`` from any other, as in stumpy.
+
+    Undirected and unsigned; a distance in ``[0, 2 sqrt(m)]``, so lower means
+    more alike, with 0 for identical series up to rounding (about ``1e-7``).
+    It is not a metric. It does not change when either series is shifted or
+    rescaled by a positive factor. Any two smooth series have similar short
+    subsequences, so autocorrelation alone lowers the value.
+
+    The value is NaN when either series has a non-finite sample. It is not
+    appropriate (``NotAppropriate``, NaN in a Calculator table) when
+    ``T < 2 m``.
+
+    References
+    ----------
+    .. [1] S. Gharghabi, S. Imani, A. Bagnall, A. Darvishzadeh, E. Keogh,
+           "Matrix Profile XII: MPdist: A novel time series distance measure to
+           allow data mining in more challenging scenarios", 2018 IEEE
+           International Conference on Data Mining (ICDM), 965-970 (2018).
+    .. [2] S. Gharghabi, S. Imani, A. Bagnall, A. Darvishzadeh, E. Keogh, "An
+           ultra-fast time series distance measure to allow data mining in more
+           complex real-world deployments", Data Mining and Knowledge Discovery
+           34(4), 1104-1135 (2020).
+
+    Parameters
+    ----------
+    m : int, optional
+        Subsequence length in samples, at least 3 (identifier suffix
+        ``_m-50``). Default: 50.
+    percentage : float, optional
+        Fraction of the summed length of the two series that sets ``k``,
+        ``0 < percentage <= 1``. A value other than the default is appended to
+        the identifier, as in ``_percentage-0-1``. Default: 0.05.
+    """
+
+    name = "Matrix profile distance"
+    identifier = "mpdist"
+    labels = ["distance", "temporal", "undirected", "nonlinear", "inverted"]
+
+    def __init__(self, m=50, percentage=0.05):
+        if (isinstance(m, bool) or not isinstance(m, (int, np.integer))
+                or m < 3):
+            raise ValueError(f"m must be an integer >= 3, got {m!r}.")
+        if (isinstance(percentage, bool)
+                or not isinstance(percentage, (int, float, np.integer, np.floating))
+                or not 0.0 < percentage <= 1.0):
+            raise ValueError(
+                f"percentage must be a number in (0, 1], got {percentage!r}.")
+        self._m = int(m)
+        self._percentage = float(percentage)
+        self.identifier = f"mpdist_m-{self._m}"
+        if self._percentage != 0.05:
+            self.identifier += (
+                "_percentage-" + fmt_param(self._percentage).replace(".", "-"))
+
+    @parse_bivariate
+    def bivariate(self, data, i=None, j=None):
+        z = data.to_numpy(squeeze=True)
+        m, T = self._m, z.shape[-1]
+        if T < 2 * m:
+            raise NotAppropriate(
+                f"MPdist with subsequences of m = {m} samples needs "
+                f"T >= 2 m = {2 * m}; got T = {T}.")
+        x = np.asarray(z[i], dtype=float)
+        y = np.asarray(z[j], dtype=float)
+        if not (np.isfinite(x).all() and np.isfinite(y).all()):
+            return np.nan
+        rho = _ab_ba_correlations(x, y, m)
+        k = min(int(np.ceil(self._percentage * 2 * T)), rho.size)
+        # The k-th smallest distance has the k-th largest correlation.
+        rho_k = np.partition(rho, rho.size - k)[rho.size - k]
+        return float(np.sqrt(2 * m * max(1.0 - rho_k, 0.0)))
+
+
+# ---------------------------------------------------------------------------
 # CrossPairwiseDistance: lagged Euclidean distance
 # ---------------------------------------------------------------------------
 

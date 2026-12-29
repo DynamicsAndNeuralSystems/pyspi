@@ -76,6 +76,7 @@ INVERTED_IN_FULL = {
     "softdtw", "softdtw_constraint-itakura", "softdtw_constraint-sakoe-chiba",
     "pdist_cityblock", "pdist_chebyshev", "pdist_canberra", "pdist_braycurtis",
     "xpdist_euclidean_tau-1_min_rmse", "xpdist_euclidean_tau-1_mean_rmse",
+    "mpdist_m-50",
     # entropies
     "je_kozachenko", "je_kernel_W-0.5", "ce_kozachenko", "ce_kernel_W-0.5",
     "cce_gaussian_n-5", "cce_kozachenko_n-5", "xme_gaussian_k1",
@@ -308,7 +309,7 @@ def test_every_spi_has_one_module_label(entries_by_config):
 # assignment, not a property of the class, so a config added to a class whose
 # entry has a module code must set MXX itself.
 ADDED_WITHOUT_A_MODULE = {
-    "swc_rms_w-50", "swc_sd_w-50",
+    "swc_rms_w-50", "swc_sd_w-50", "mpdist_m-50",
 }
 
 

@@ -325,6 +325,20 @@
         labels:
           - M09
 
+  # Matrix-profile distance (MPdist): how few subsequences two series share,
+  # wherever they occur
+  MatrixProfileDistance:
+    labels:
+      - undirected
+      - nonlinear
+      - bivariate
+      - time-dependent
+      - inverted
+      - MXX
+    dependencies:
+    configs:
+      - m: 50
+
 # Causal inference statistics
 .statistics.causal:
   # Additive noise model
