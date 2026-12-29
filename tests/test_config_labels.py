@@ -64,6 +64,7 @@ TIMING_IN_FULL = {
     "phase_multitaper_mean_fs-1_fmin-0_fmax-0-5",
     "phase_multitaper_mean_fs-1_fmin-0_fmax-0-25",
     "phase_multitaper_mean_fs-1_fmin-0-25_fmax-0-5",
+    "tlmi_lag_L-10_kraskov_NN-4",
 }
 PROFILE_IN_FULL = {
     "edge_excessvar", "edge_topshare_f-0-05", "edge_acf1",
@@ -311,6 +312,7 @@ def test_every_spi_has_one_module_label(entries_by_config):
 ADDED_WITHOUT_A_MODULE = {
     "swc_rms_w-50", "swc_sd_w-50", "mpdist_m-50",
     "pec_fs-1_fmin-0-25_fmax-0-5", "pec_orth_fs-1_fmin-0-25_fmax-0-5",
+    "tlmi_peak_L-10_kraskov_NN-4_DCE-AUTO", "tlmi_lag_L-10_kraskov_NN-4",
 }
 
 

@@ -43,10 +43,10 @@
 
 ### Added
 
-- **5 new SPIs in `full`**, which goes from 231 to 236.
+- **7 new SPIs in `full`**, which goes from 231 to 238.
   They are in no other bundled config.
   No existing identifier or value changes, so `COMPUTATION_VERSION` is unchanged.
-  All five carry the module code `MXX`, including the new `pec` entries, whose class has a module: the modules are the assignments of Cliff et al. (2023), which did not include them.
+  All seven carry the module code `MXX`, including the new `pec` and `tlmi` entries, whose classes have a module: the modules are the assignments of Cliff et al. (2023), which did not include them.
   - **`SlidingWindowCorrelation`** (2): `swc_rms_w-50` and `swc_sd_w-50`, the root-mean-square size and the standard deviation of Pearson's correlation over sliding windows of 50 samples (Sakoğlu et al. 2010; Hutchison et al. 2013).
     They respond to relationships that exist only locally, such as coupling that comes and goes or changes sign.
     Both are undirected and unsigned; `swc_sd_w-50` is a `profile`.
@@ -57,6 +57,12 @@
   - **`PowerEnvelopeCorrelation` in a frequency band** (2): `pec_fs-1_fmin-0-25_fmax-0-5` and `pec_orth_fs-1_fmin-0-25_fmax-0-5`, the correlation of the amplitude envelopes of two series in the band [0.25, 0.5] cycles per sample, plain and orthogonalised (Hipp et al. 2012; Brookes et al. 2011).
     The band is set by the new parameters `fs`, `fmin` and `fmax`.
     The default is still the broadband envelope, and the existing `pec*` identifiers and values are unchanged.
+  - **`TimeLaggedMutualInfo` over a range of lags** (2): `tlmi_peak_L-10_kraskov_NN-4_DCE-AUTO`, the largest mutual information from the source to the target over lags of 1 to 10 samples, and `tlmi_lag_L-10_kraskov_NN-4`, the lag at which it is largest, a `timing` (Vastano & Swinney 1988).
+    The scan is set by the new parameters `max_lag` and `statistic`, and the new `lag` sets a single lag other than 1.
+    The default is still a lag of one sample, and the existing `tlmi_*` identifiers and values are unchanged.
+- **Options available by name but not bundled:**
+  - `TimeLaggedMutualInfo(max_lag="AUTO")`, which sets the reach of the scan for each pair from the shorter of its two correlation times: ten lags from 1 to `max(10, min(3 tau, T // 10))`.
+    The rule is a heuristic of pyspi.
 
 References:
 
@@ -66,6 +72,7 @@ References:
 - Hipp, J. F. et al. (2012). *Nat. Neurosci.* 15, 884.
 - Hutchison, R. M. et al. (2013). *NeuroImage* 80, 360.
 - Sakoğlu, Ü. et al. (2010). *MAGMA* 23, 351.
+- Vastano, J. A. & Swinney, H. L. (1988). *Phys. Rev. Lett.* 60, 1773.
 
 ## 3.0.1 (2026-11-30)
 

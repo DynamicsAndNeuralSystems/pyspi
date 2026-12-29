@@ -39,6 +39,7 @@ from pyspi import utils
 from pyspi.base import (
     Directed, NotAppropriate, Undirected, Unsigned, fill_pairwise,
     parse_bivariate, parse_multivariate, parse_univariate)
+from pyspi.statistics.basic import _acf_1e_length
 
 # ---------------------------------------------------------------------------
 # Entropy calculators (with the interface of JIDT's calculators)
@@ -1989,38 +1990,97 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     """
     Time-lagged mutual information from the row (source) to the column (target).
 
-    ``I(x_i(t); x_j(t + 1))`` in nats: the source one sample ahead of the
-    target, with any Theiler window applied to the lagged sample index. The
-    lag is fixed at one sample, so coupling that acts only at a longer lag is
-    seen only through the source's own autocorrelation.
+    ``I(x_i(t); x_j(t + lag))`` in nats: the source ``lag`` samples ahead of
+    the target, estimated on all ``T - lag`` sample pairs of series of length
+    ``T``. At the default lag of one sample, coupling that acts only at a
+    longer lag is seen only through the source's own autocorrelation.
 
-    The ``gaussian`` estimate is ``-0.5 ln(1 - r^2)`` of the Pearson
-    correlation ``r`` (with a relative ridge of 1e-8, which bounds it at about
-    8.86 nats); it is not appropriate (``NotAppropriate``, NaN in a
-    Calculator table) for three samples or fewer, which leave two or fewer
-    lagged pairs and a singular sample covariance. A ``gaussian`` value at
-    that bound means the target is an exact linear copy of the source one
-    sample earlier (``|r| = 1`` to within the ridge); the ridge caps the value
-    there but does not set it, so the pair is kept rather than refused. The
-    ``kraskov`` estimate is the KSG nearest-neighbour estimator 1 [1]_ on
-    standardised series, with repeated values first broken by tiny
-    fixed-seed jitter, so it is deterministic. The ``kernel`` estimate counts
-    neighbours in a box kernel, as in JIDT [2]_, excluding the point itself.
-    The ``kraskov`` estimate,
-    and the ``kernel`` estimate with a Theiler window, can fall slightly
-    below zero for independent processes. A pair is not appropriate for the
-    ``kernel`` estimate when every joint box is empty, as in short series,
-    where no sample has another within the kernel width.
+    With an integer ``max_lag`` the mutual information is estimated as a
+    function of the lag [1]_, for every ``l = 1 .. max_lag``, and ``statistic``
+    sets what is reported:
+
+    ``peak``
+        ``max_l I(x_i(t); x_j(t + l))``, in nats.
+    ``lag``
+        The ``l`` at which it is largest, in samples (the smallest such ``l``
+        on an exact tie). It is always positive, since the row is the source.
+
+    Every lag of a scan is estimated on the same number of sample pairs,
+    ``x_i(t)`` for ``t = 0 .. T - max_lag - 1`` with ``x_j(t + l)``, so that
+    the estimates are comparable and the peak is not biased towards short lags
+    by sample size. The peak is the largest of ``max_lag`` estimates, so for
+    independent processes it lies above the estimate at any one lag, and more
+    so for autocorrelated series; the lag is then spread over the whole scan.
+    A pair that is not appropriate at any one of the scanned lags is not
+    appropriate.
+
+    With ``max_lag='AUTO'`` the reach of the scan follows the correlation time
+    of the pair. The correlation time ``tau_i`` is the first lag ``k >= 1`` at
+    which the biased sample autocorrelation of ``x_i`` falls below ``1/e``,
+    searched out to ``T // 4``, which is the value used if it stays at or above
+    ``1/e`` that far. With ``tau = min(tau_i, tau_j)``, the same in both
+    directions, the longest lag is ``R = max(10, min(3 tau, T // 10))``: never
+    shorter than the scan ``max_lag=10``, and otherwise at most a tenth of the
+    series. The scan has ten lags, evenly spaced from 1 to ``R`` and rounded to
+    integers, each estimated on ``T - R`` sample pairs. For ``tau <= 3`` they
+    are ``1 .. 10`` and the value is that of ``max_lag=10``. The rule is a
+    heuristic of this implementation, not taken from the works cited here. Two
+    pairs of one dataset can be scanned over different ranges, so their values
+    are less directly comparable than with an integer ``max_lag``. The lag of
+    the peak is resolved only to the spacing of the pair's lags, about
+    ``R / 9``. A pair with a constant process has no correlation time and is
+    not appropriate.
+
+    Directed: ``A[i, j]`` has row = source and column = target. It does not
+    condition on the target's own past, so a common driver that reaches ``i``
+    before ``j`` also raises the value.
+
+    Any Theiler window applies to the lagged sample index, and is the same at
+    every lag. The ``gaussian`` estimate is ``-0.5 ln(1 - r^2)`` of the
+    Pearson correlation ``r`` of the lagged pairs (with a relative ridge of
+    1e-8, which bounds it at about 8.86 nats); it is not appropriate
+    (``NotAppropriate``, NaN in a Calculator table) for two or fewer lagged
+    pairs, which give a singular sample covariance. A ``gaussian`` value at
+    that bound means the target is an exact linear copy of the source at that
+    lag (``|r| = 1`` to within the ridge); the ridge caps the value there but
+    does not set it, so the pair is kept rather than refused. The ``kraskov``
+    estimate is the KSG nearest-neighbour estimator 1 [2]_ on standardised
+    series, with repeated values first broken by tiny fixed-seed jitter, so
+    it is deterministic. The ``kernel`` estimate counts neighbours in a box
+    kernel, as in JIDT [3]_, excluding the point itself. The ``kraskov``
+    estimate, and the ``kernel`` estimate with a Theiler window, can fall
+    slightly below zero for independent processes. A pair is not appropriate
+    for the ``kernel`` estimate when every joint box is empty, as in short
+    series, where no sample has another within the kernel width.
+
+    A single lag other than 1 is appended to the identifier, as in
+    ``tlmi_gaussian_lag-5``. A scan is
+    ``tlmi_<statistic>_L-<max_lag>_<estimator>...``, as in
+    ``tlmi_peak_L-10_kraskov_NN-4`` and ``tlmi_lag_L-AUTO_gaussian``.
 
     References
     ----------
-    .. [1] A. Kraskov, H. Stögbauer, P. Grassberger, "Estimating mutual
+    .. [1] J. A. Vastano, H. L. Swinney, "Information transport in
+           spatiotemporal systems", Physical Review Letters 60(18), 1773-1776
+           (1988).
+    .. [2] A. Kraskov, H. Stögbauer, P. Grassberger, "Estimating mutual
            information", Phys. Rev. E 69(6), 066138 (2004).
-    .. [2] J.T. Lizier, "JIDT: An information-theoretic toolkit for studying the
+    .. [3] J.T. Lizier, "JIDT: An information-theoretic toolkit for studying the
            dynamics of complex systems", Front. Robot. AI 1, 11 (2014).
 
     Parameters
     ----------
+    lag : int or None, optional
+        The lag in samples, at least 1; None means 1. Any value but None is
+        refused with ``max_lag``. Default: None.
+    max_lag : int, 'AUTO' or None, optional
+        Longest lag of the scan ``1 .. max_lag``, at least 1. ``'AUTO'`` scans
+        ten lags from 1 to ``max(10, min(3 tau, T // 10))``, with ``tau`` the
+        shorter correlation time of the pair, as above. None estimates the
+        single ``lag``. Default: None.
+    statistic : str or None, optional
+        ``'peak'`` or ``'lag'``, as above, only with ``max_lag``; None means
+        ``'peak'`` there. Default: None.
     estimator : str, optional
         ``'gaussian'``, ``'kraskov'`` or ``'kernel'``. Default: ``'gaussian'``.
     kernel_width : float, optional
@@ -2040,70 +2100,190 @@ class TimeLaggedMutualInfo(InfoTheoryBase, Directed):
     identifier = "tlmi"
     labels = ["infotheory", "temporal", "directed"]
 
-    def __init__(self, **kwargs):
+    _STATISTICS = ("peak", "lag")
+
+    # max_lag="AUTO": the shortest reach, which is also the number of lags; the
+    # reach in correlation times; and its cap as a fraction 1/n of the series.
+    _AUTO_LAGS = 10
+    _AUTO_CORRELATION_TIMES = 3
+    _AUTO_MAX_FRACTION = 10
+
+    def __init__(self, lag=None, max_lag=None, statistic=None, **kwargs):
+        if max_lag is None:
+            if statistic is not None:
+                raise ValueError(
+                    f"statistic applies only to a scan over lags, got "
+                    f"statistic={statistic!r} without max_lag.")
+            lag = 1 if lag is None else utils.require_int("lag", lag, minimum=1)
+        else:
+            if lag is not None:
+                raise ValueError(
+                    f"lag and max_lag cannot be given together, got lag={lag!r} "
+                    f"and max_lag={max_lag!r}.")
+            if not isinstance(max_lag, str):
+                max_lag = utils.require_int("max_lag", max_lag, minimum=1)
+            elif max_lag != "AUTO":
+                raise TypeError(
+                    f"max_lag must be an integer >= 1, None, or the string "
+                    f"'AUTO'; got {max_lag!r}.")
+            if statistic is None:
+                statistic = "peak"
+            if statistic not in self._STATISTICS:
+                raise ValueError(
+                    f"Unknown statistic {statistic!r}; expected one of "
+                    f"{sorted(self._STATISTICS)}.")
+            self.identifier = f"{self.identifier}_{statistic}_L-{max_lag}"
+        self._lag = lag
+        self._max_lag = max_lag
+        self._statistic = statistic
         super().__init__(**kwargs)
+        if max_lag is None and lag != 1:
+            self.identifier += f"_lag-{lag}"
+        # The lag of the peak is an offset, not a strength.
+        if statistic == "lag":
+            self.labels = self.labels + ["timing"]
         self._calc = self._getcalc("MutualInfo")
 
     def __setstate__(self, state):
         super().__setstate__(state)
         self._calc = self._getcalc("MutualInfo")
 
+    def _correlation_time(self, data, i):
+        """
+        First lag at which the sample ACF of process ``i`` is below 1/e.
+
+        ``T // 4``, the longest lag searched, if there is none. A constant
+        process has no autocorrelation and raises ``NotAppropriate``.
+        """
+        if np.ptp(data.to_numpy(squeeze=True)[i]) == 0:
+            raise NotAppropriate(
+                f"max_lag='AUTO' sets the lags from the autocorrelation of "
+                f"both processes, and process {i} is constant, so it has none.")
+        return int(min(_acf_1e_length(data, i), max(1, data.n_observations // 4)))
+
+    def _reach(self, data, i, j):
+        """The longest lag to estimate for pair (i, j)."""
+        if self._max_lag is None:
+            return self._lag
+        if self._max_lag != "AUTO":
+            return self._max_lag
+        tau = min(self._correlation_time(data, i), self._correlation_time(data, j))
+        return max(self._AUTO_LAGS,
+                   min(self._AUTO_CORRELATION_TIMES * tau,
+                       data.n_observations // self._AUTO_MAX_FRACTION))
+
+    def _lags(self, reach):
+        """The lags to estimate, the last of which is ``reach``."""
+        if self._max_lag is None:
+            return (reach,)
+        if self._max_lag != "AUTO":
+            return range(1, reach + 1)
+        grid = np.rint(np.linspace(1, reach, self._AUTO_LAGS)).astype(int)
+        return np.unique(grid).tolist()
+
+    def _n_pairs(self, T, longest):
+        """Sample pairs at every lag: ``T`` less the longest lag."""
+        if T <= longest:
+            raise NotAppropriate(
+                f"A lag of {longest} samples leaves no sample pairs in series "
+                f"of T = {T} samples.")
+        n = T - longest
+        if self._estimator == "gaussian":
+            later = "one sample" if longest == 1 else (
+                f"{'up to ' if self._max_lag else ''}{longest} samples")
+            _require_gaussian_samples(
+                n, 2, "time-lagged mutual information",
+                f"the source and the target {later} later")
+        return n
+
+    def _reduce(self, profile, lags):
+        """The reported value(s), from estimates with ``lags`` on axis 0."""
+        profile = np.asarray(profile, dtype=np.float64)
+        if self._max_lag is None:
+            return profile[0]
+        # An undefined (NaN) estimate at any lag makes the peak NaN.
+        peak = np.max(profile, axis=0)
+        if self._statistic == "peak":
+            return peak
+        # argmax takes the first, shortest lag of an exact tie.
+        at = np.asarray(lags, dtype=np.float64)[np.argmax(profile, axis=0)]
+        return np.where(np.isnan(peak), np.nan, at)
+
+    def _estimate(self, src, tgt, w):
+        """MI of one aligned pair of series; ``w`` is from ``_exclusion``."""
+        if self._estimator == "gaussian":
+            return _gaussian_mi_from_r(np.corrcoef(src, tgt)[0, 1])
+        if self._estimator == "kraskov":
+            return _ksg_mi_pair(src, tgt, int(self._prop_k), w)
+        self._calc.initialise(1, 1)
+        self._calc.setProperty("DYN_CORR_EXCL", str(w))
+        self._calc.setObservations(src, tgt)
+        return self._calc.computeAverageLocalOfObservations()
+
+    def _exclusion(self, data, i, j):
+        """The pair's Theiler window, in the convention of its estimator."""
+        if self._estimator == "kernel":
+            return self._kernel_window(data, i, j)
+        return self._resolve_theiler(data, i, j)
+
     @parse_bivariate
     def bivariate(self, data, i=None, j=None, verbose=False):
-        if self._estimator in ('gaussian', 'kraskov'):
-            z = data.to_numpy(squeeze=True)
-            src = z[i][:-1]
-            tgt = z[j][1:]
-            if self._estimator == 'gaussian':
-                _require_gaussian_samples(
-                    src.size, 2, "time-lagged mutual information",
-                    "the source and the target one sample later")
-                return float(_gaussian_mi_from_r(np.corrcoef(src, tgt)[0, 1]))
-            else:
-                k = int(self._prop_k)
-                w = self._resolve_theiler(data, i, j)
-                return _ksg_mi_pair(src, tgt, k, w)
+        T = data.n_observations
+        reach = self._reach(data, i, j)
+        n = self._n_pairs(T, reach)
+        lags = self._lags(reach)
+        z = data.to_numpy(squeeze=True)
+        w = self._exclusion(data, i, j)
+        profile = []
+        for lag in lags:
+            try:
+                profile.append(self._estimate(z[i][:n], z[j][lag:lag + n], w))
+            except NotAppropriate as err:
+                if self._max_lag is None:
+                    raise
+                longest = "R" if self._max_lag == "AUTO" else "max_lag"
+                rule = (f", where R = {reach} is the longest lag that "
+                        f"max_lag='AUTO' sets for this pair"
+                        if self._max_lag == "AUTO" else "")
+                raise NotAppropriate(
+                    f"{err} (At lag {lag} of 1 to {reach}, with "
+                    f"T - {longest} = {T} - {reach} = {n} sample "
+                    f"pairs{rule}.)") from err
+        return float(self._reduce(profile, lags))
 
-        # kernel estimator
-        if self._estimator == 'kernel':
-            src, targ = data.to_numpy(squeeze=True)[[i, j]]
-            src = src[:-1]
-            targ = targ[1:]
-            self._calc.initialise(1, 1)
-            self._calc.setProperty("DYN_CORR_EXCL", str(self._kernel_window(data, i, j)))
-            self._calc.setObservations(src, targ)
-            return self._calc.computeAverageLocalOfObservations()
-
-        logging.warning(f"TLMI bivariate: unhandled estimator '{self._estimator}'")
-        return np.nan
+    def _gaussian_matrix(self, Z, reach):
+        """The Gaussian value of every pair, all scanned out to ``reach``."""
+        M, T = Z.shape
+        n = self._n_pairs(T, reach)
+        lags = self._lags(reach)
+        profile = []
+        for lag in lags:
+            R = np.corrcoef(np.vstack([Z[:, :n], Z[:, lag:lag + n]]))
+            profile.append(_gaussian_mi_from_r(R[:M, M:]))
+        TLMI = self._reduce(profile, lags)
+        np.fill_diagonal(TLMI, np.nan)
+        return TLMI
 
     @parse_multivariate
     def multivariate(self, data):
-        if self._estimator == 'gaussian':
-            Z = data.to_numpy(squeeze=True)
-            M, T = Z.shape
-            _require_gaussian_samples(
-                T - 1, 2, "time-lagged mutual information",
-                "the source and the target one sample later")
-            Z_src = Z[:, :-1]
-            Z_tgt = Z[:, 1:]
-            stacked = np.vstack([Z_src, Z_tgt])
-            R = np.corrcoef(stacked)
-            TLMI = _gaussian_mi_from_r(R[:M, M:])
-            np.fill_diagonal(TLMI, np.nan)
-            return TLMI
-        elif self._estimator == 'kraskov':
-            Z = data.to_numpy(squeeze=True)
-            M, T = Z.shape
-            k = int(self._prop_k)
-            Z_src = Z[:, :-1]
-            Z_tgt = Z[:, 1:]
-            result = np.full((M, M), np.nan)
-            pairs = [(i, j) for i in range(M) for j in range(M) if i != j]
-            return fill_pairwise(
-                self.identifier, result, pairs,
-                lambda i, j: _ksg_mi_pair(Z_src[i], Z_tgt[j], k, self._resolve_theiler(data, i, j)))
-        return super().multivariate(data)
+        if self._estimator != "gaussian":
+            return super().multivariate(data)
+        Z = data.to_numpy(squeeze=True)
+        if self._max_lag != "AUTO":
+            return self._gaussian_matrix(Z, self._max_lag or self._lag)
+
+        # One matrix for each distinct reach, from which its pairs are read.
+        matrices = {}
+
+        def value(i, j):
+            reach = self._reach(data, i, j)
+            if reach not in matrices:
+                matrices[reach] = self._gaussian_matrix(Z, reach)
+            return matrices[reach][i, j]
+
+        M = data.n_processes
+        pairs = [(i, j) for j in range(M) for i in range(M) if i != j]
+        return fill_pairwise(self.identifier, np.full((M, M), np.nan), pairs, value)
 
 
 class TransferEntropy(InfoTheoryBase, Directed):

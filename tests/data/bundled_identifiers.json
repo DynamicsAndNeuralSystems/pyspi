@@ -1090,6 +1090,8 @@
   "tlmi_kraskov_NN-4_DCE-AUTO",
   "tlmi_kernel_W-0.25",
   "tlmi_kernel_W-0.25_DCE-AUTO",
+  "tlmi_peak_L-10_kraskov_NN-4_DCE-AUTO",
+  "tlmi_lag_L-10_kraskov_NN-4",
   "te_kraskov_NN-4_MAX-CORR-AIS_k-max-10_tau-max-4",
   "te_kraskov_NN-4_DCE-AUTO_MAX-CORR-AIS_k-max-10_tau-max-4",
   "te_kraskov_NN-4_DCE-AUTO_k-2_kt-1_l-1_lt-1",
