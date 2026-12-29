@@ -127,9 +127,7 @@ A note on where pyspi differs from an upstream implementation is worth keeping.
 ## Configs
 
 The bundled configs live in `pyspi/configs/`.
-Each class entry carries its labels: directedness (`directed`, `undirected` or `antisymmetric`), `linear` or `nonlinear`, `bivariate` or `multivariate`, `contemporaneous`, `time-dependent` or `frequency-dependent`, and one module code (`M01` to `M14`).
-An SPI not assigned to a module carries the code `MXX` instead.
-The module codes are the assignments of the pyspi paper (Cliff et al. 2023), not properties of a class, so an SPI added since carries `MXX`: a new class in its class entry, and a new config of a class whose entry has a module code in that config's own labels.
+Each class entry carries its labels: directedness (`directed`, `undirected` or `antisymmetric`), `linear` or `nonlinear`, `bivariate` or `multivariate`, and `contemporaneous`, `time-dependent` or `frequency-dependent`.
 Each config entry adds the labels that depend on its parameters.
 Merged with the class's own labels, every SPI ends up with exactly one label from each of these groups, spelled as here.
 One more group says what an SPI's value is, and every SPI carries exactly one of its labels: `strength`, `timing` or `profile`.
@@ -145,6 +143,8 @@ With neither, a `strength` is one-ended and higher means stronger, whatever valu
 `unsigned` is not a label.
 `timing` says what the value is; `time-dependent` and the descriptive tag `lagged` say how the SPI is computed.
 A class may also carry descriptive tags: `basic`, `causal`, `distance`, `embedding`, `infotheory`, `lagged`, `misc`, `normal`, `rank`, `spectral`, `symbolic`, `temporal`, `unordered` and `wavelet`.
+The module codes of the pyspi paper (`M01` to `M14`, and `MXX` for none) are retired as labels, so do not add one to a bundled config.
+[`docs/paper_modules.md`](docs/paper_modules.md) lists the paper's assignments.
 Comments in a config are one or two lines per class.
 
 ## Tests and values

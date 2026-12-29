@@ -9,7 +9,7 @@
 # All SPIs here are deterministic (CCM is seeded) so serial == parallel exactly.
 .statistics.basic:
   Covariance:
-    labels: [undirected, linear, signed, multivariate, contemporaneous, M14]
+    labels: [undirected, linear, signed, multivariate, contemporaneous]
     dependencies:
     configs:
       - estimator: EmpiricalCovariance
@@ -17,28 +17,28 @@
       - estimator: OAS
 
   Precision:
-    labels: [undirected, linear, signed, multivariate, contemporaneous, M14]
+    labels: [undirected, linear, signed, multivariate, contemporaneous]
     dependencies:
     configs:
       - estimator: EmpiricalCovariance
       - estimator: LedoitWolf
 
   SpearmanR:
-    labels: [undirected, nonlinear, signed, bivariate, contemporaneous, M14]
+    labels: [undirected, nonlinear, signed, bivariate, contemporaneous]
     dependencies:
     configs:
       - squared: True
       - squared: False
 
   KendallTau:
-    labels: [undirected, nonlinear, signed, bivariate, contemporaneous, M14]
+    labels: [undirected, nonlinear, signed, bivariate, contemporaneous]
     dependencies:
     configs:
       - squared: False
 
 .statistics.spectral:
   CoherenceMagnitude:
-    labels: [undirected, linear, unsigned, bivariate, frequency-dependent, M12]
+    labels: [undirected, linear, unsigned, bivariate, frequency-dependent]
     dependencies:
     configs:
       - fs: 1
@@ -49,7 +49,7 @@
 
 .statistics.causal:
   ConvergentCrossMapping:
-    labels: [causal, directed, nonlinear, temporal, signed, M14]
+    labels: [causal, directed, nonlinear, temporal, signed]
     dependencies:
     configs:
       - statistic: mean
@@ -59,7 +59,7 @@
 
 .statistics.misc:
   PowerEnvelopeCorrelation:
-    labels: [undirected, linear, unsigned, bivariate, time-dependent, M11]
+    labels: [undirected, linear, unsigned, bivariate, time-dependent]
     dependencies:
     configs:
       - orth: False

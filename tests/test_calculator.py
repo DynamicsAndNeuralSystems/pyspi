@@ -96,7 +96,10 @@ def test_calculator_labels():
     assert calc.labels == ['label1', 'label2'], f"Calculator labels property did not return the expected list: {test_labels} "
 
 def test_yaml_spi_labels_inherit_and_override(tmp_path):
-    """YAML family labels apply to SPIs; config labels override module labels."""
+    """
+    YAML family labels apply to SPIs. In a user's config that still carries the
+    paper's module codes, a config entry's code replaces its class entry's.
+    """
     configfile = tmp_path / "labels_config.yaml"
     configfile.write_text(
         """

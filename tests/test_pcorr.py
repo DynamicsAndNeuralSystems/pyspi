@@ -190,7 +190,7 @@ def test_full_and_fast_configs_construct():
         cfg = yaml.safe_load(fh)[".statistics.basic"]
     assert ([c["estimator"] for c in cfg["PartialCorrelation"]["configs"]]
             == BUNDLED)
-    assert cfg["PartialCorrelation"]["labels"] == ["undirected", "linear", "signed", "multivariate", "contemporaneous", "M14"]
+    assert cfg["PartialCorrelation"]["labels"] == ["undirected", "linear", "signed", "multivariate", "contemporaneous"]
 
 
 # Singular covariance: with no more samples than processes (T <= M) the

@@ -12,12 +12,13 @@ SPIs. ``signed`` is a flag, carried exactly when ``issigned()`` is true;
 flag set by the class, only on a ``strength`` SPI that is not ``signed``.
 The labels a config writes for an SPI must also agree with the SPI itself:
 its sign with ``issigned()``, its directedness with the class trait, its
-linearity with the class where the class declares one, and each SPI carries
-exactly one module label.
+linearity with the class where the class declares one. No bundled SPI carries
+a module code of the pyspi paper: ``docs/paper_modules.md`` lists those.
 """
 import collections
 import copy
 import importlib
+import pathlib
 import re
 
 import pytest
@@ -46,7 +47,6 @@ LABEL_AXES = {
     "linearity": {"linear", "nonlinear"},
     "arity": {"bivariate", "multivariate"},
     "time": {"contemporaneous", "time-dependent", "frequency-dependent"},
-    "module": {f"M{n:02d}" for n in range(1, 15)} | {"MXX"},
     "value": set(VALUE_KINDS),
 }
 # Descriptive tags a class may carry in addition, none required.
@@ -155,15 +155,12 @@ def test_every_spi_has_one_label_per_axis(labels_by_config):
 
 
 def test_the_vocabulary_matches_contributing():
-    """Each axis label and module code above is named in CONTRIBUTING.md."""
-    import pathlib
-
+    """Each label above is named in CONTRIBUTING.md."""
     text = (pathlib.Path(__file__).parents[1] / "CONTRIBUTING.md").read_text()
     named = set(re.findall(r"`([A-Za-z0-9-]+)`", text))
     for axis, axis_labels in LABEL_AXES.items():
-        if axis != "module":
-            assert axis_labels <= named, (axis, sorted(axis_labels - named))
-    assert {"M01", "M14", "MXX"} | FLAGS <= named
+        assert axis_labels <= named, (axis, sorted(axis_labels - named))
+    assert FLAGS <= named
     assert DESCRIPTIVE_TAGS <= named, sorted(DESCRIPTIVE_TAGS - named)
 
 
@@ -192,9 +189,7 @@ def _config_entries(name):
     """
     Each SPI of a bundled config with the labels the config writes for it.
 
-    The written labels are the family's followed by the entry's, with the
-    family's module label dropped when the entry sets its own, as
-    ``_merge_spi_labels`` does.
+    The written labels are the family's followed by the entry's.
 
     Parameters
     ----------
@@ -218,13 +213,10 @@ def _config_entries(name):
             for params in configs if configs is not None else [{}]:
                 params, config_labels = _split_config_params(params)
                 config_labels = list(config_labels or [])
-                written = family_labels
-                if any(_is_module_label(label) for label in config_labels):
-                    written = [l for l in written if not _is_module_label(l)]
                 spi = getattr(module, fcn)(**params)
                 merged = copy.copy(spi)
                 _merge_spi_labels(merged, family_labels, config_labels)
-                out.append((written + config_labels, spi, merged))
+                out.append((family_labels + config_labels, spi, merged))
     return out
 
 
@@ -295,37 +287,78 @@ def test_config_linearity_agrees_with_the_class(entries_by_config):
     assert not bad, "\n".join(bad)
 
 
-def test_every_spi_has_one_module_label(entries_by_config):
-    bad = [
-        f"{config}/{merged.identifier}: "
-        f"{[l for l in merged.labels if _is_module_label(l)]}"
-        for config, entries in entries_by_config.items()
-        for _, _, merged in entries
-        if sum(_is_module_label(l) for l in merged.labels) != 1
-    ]
+PAPER_MODULES = pathlib.Path(__file__).parents[1] / "docs" / "paper_modules.md"
+
+
+def test_no_bundled_spi_carries_a_module_code(labels_by_config):
+    bad = [f"{config}/{ident}: {label}"
+           for config, spis in labels_by_config.items()
+           for ident, labels in spis.items()
+           for label in labels if _is_module_label(label)]
     assert not bad, "\n".join(bad)
 
 
-# SPIs added to `full` after the modules were assigned. A module code is an
-# assignment, not a property of the class, so a config added to a class whose
-# entry has a module code must set MXX itself.
-ADDED_WITHOUT_A_MODULE = {
-    "swc_rms_w-50", "swc_sd_w-50", "mpdist_m-50",
-    "fmi_acf1_w-50_gaussian", "fmi_sd_w-50_gaussian",
-    "fmi_acf1_w-25_gaussian", "fmi_sd_w-25_gaussian",
-    "ffmi_acf1_w-50_gaussian", "ffmi_sd_w-50_gaussian",
-    "pec_fs-1_fmin-0-25_fmax-0-5", "pec_orth_fs-1_fmin-0-25_fmax-0-5",
-    "tlmi_peak_L-10_kraskov_NN-4_DCE-AUTO", "tlmi_lag_L-10_kraskov_NN-4",
-}
+def test_the_paper_modules_table_lists_spis_of_full(labels_by_config):
+    text = PAPER_MODULES.read_text(encoding="utf-8")
+    table = text[text.index("## Assignments"):]
+    rows = [line for line in table.splitlines() if line.startswith("|")][2:]
+    parsed = [re.fullmatch(r"\| (M\d\d) \| `([^`]+)` \|", row) for row in rows]
+    assert all(parsed), [row for row, m in zip(rows, parsed) if not m]
+    codes, idents = zip(*(m.groups() for m in parsed))
+    assert len(idents) == len(set(idents)) == 147
+    assert set(codes) <= {f"M{n:02d}" for n in range(1, 15)}
+    assert list(codes) == sorted(codes)
+    assert set(idents) <= set(labels_by_config["full"])
 
 
-def test_spis_added_since_carry_no_module(labels_by_config):
-    """A new config of a class does not inherit the class entry's module."""
-    full = labels_by_config["full"]
-    assert ADDED_WITHOUT_A_MODULE <= set(full)
-    wrong = {ident: sorted(set(full[ident]) & LABEL_AXES["module"])
-             for ident in ADDED_WITHOUT_A_MODULE if "MXX" not in full[ident]}
-    assert not wrong, wrong
+def test_the_paper_modules_example_selects_one_module(tmp_path, monkeypatch):
+    """The page's code writes a config of exactly the SPIs of M04."""
+    text = PAPER_MODULES.read_text(encoding="utf-8")
+    (code,) = re.findall(r"```python\n(.*?)```", text, re.DOTALL)
+    monkeypatch.chdir(tmp_path)
+    namespace = {}
+    exec(code, namespace)
+    expected = set(re.findall(r"^\| M04 \| `([^`]+)` \|$", text, re.MULTILINE))
+    assert set(namespace["calc"].spis) == expected and len(expected) == 5
+
+
+def test_filter_spis_explains_that_module_codes_are_retired(tmp_path, monkeypatch):
+    from pyspi.utils import filter_spis
+
+    monkeypatch.chdir(tmp_path)
+    for keywords in (["M05"], ["MXX"], ["linear", "M14"]):
+        with pytest.raises(ValueError, match="0 SPIs were found.*Module codes.*"
+                                             "no longer labels.*docs/paper_modules.md"):
+            filter_spis(keywords, configfile="fabfour")
+    for keyword in ("M15", "M00", "no-such-label"):
+        with pytest.raises(ValueError, match="0 SPIs were found") as excinfo:
+            filter_spis([keyword], configfile="fabfour")
+        assert "Module codes" not in str(excinfo.value)
+    assert not list(tmp_path.iterdir())
+
+
+def test_a_module_code_in_a_users_config_is_an_ordinary_label(tmp_path, monkeypatch):
+    """Configs written for pyspi 3.0 carry the codes; they still load and filter."""
+    from pyspi.utils import filter_spis
+
+    config = tmp_path / "with_codes.yaml"
+    config.write_text(
+        ".statistics.basic:\n"
+        "  SpearmanR:\n"
+        "    labels: [undirected, nonlinear, signed, bivariate, contemporaneous, M05]\n"
+        "    configs:\n"
+        "      - squared: False\n"
+        "  Covariance:\n"
+        "    labels: [undirected, linear, signed, multivariate, contemporaneous, M14]\n"
+        "    configs:\n"
+        "      - estimator: EmpiricalCovariance\n"
+    )
+    spis = load_spis_from_yaml(str(config), quiet=True)
+    assert "M05" in spis["spearmanr"].labels
+    monkeypatch.chdir(tmp_path)
+    filter_spis(["M05"], output_name="m05", configfile=str(config))
+    kept = load_spis_from_yaml(str(tmp_path / "m05.yaml"), quiet=True)
+    assert set(kept) == {"spearmanr"} and "M05" in kept["spearmanr"].labels
 
 
 def test_unsigned_is_not_a_label(labels_by_config):

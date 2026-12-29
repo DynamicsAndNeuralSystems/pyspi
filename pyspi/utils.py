@@ -1,5 +1,6 @@
 """Helpers for parameter checking, identifiers and result summaries."""
 import os
+import re
 import warnings
 
 import numpy as np
@@ -389,7 +390,9 @@ def filter_spis(keywords, output_name = None, configfile= None):
     None
         A ``ValueError`` is raised if ``keywords`` is not a non-empty list of
         strings, includes ``'unsigned'`` (not a label) or no SPI matches,
-        and a ``FileNotFoundError`` if the config is not found.
+        and a ``FileNotFoundError`` if the config is not found. Module codes
+        (``'M01'`` to ``'M14'``, ``'MXX'``) match only in a config of your
+        own that carries them; ``docs/paper_modules.md`` lists the modules.
     """
     # handle invalid keyword input
     if not keywords:
@@ -475,7 +478,15 @@ def filter_spis(keywords, output_name = None, configfile= None):
 
     # check that > 0 SPIs found
     if spis_found == 0:
-        raise ValueError(f"0 SPIs were found with the specific keywords: {keywords}.")
+        message = f"0 SPIs were found with the specific keywords: {keywords}."
+        codes = sorted(k for k in keywords if re.fullmatch(r"M(0[1-9]|1[0-4]|XX)", k))
+        if codes:
+            message += (
+                f" Module codes ({', '.join(codes)}) are no longer labels of the "
+                "bundled configs; the SPIs of each module of the pyspi paper are "
+                "listed in https://github.com/DynamicsAndNeuralSystems/pyspi/"
+                "blob/main/docs/paper_modules.md")
+        raise ValueError(message)
 
     # construct output file path
     if output_name is None:

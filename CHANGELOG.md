@@ -40,13 +40,20 @@
   Peak memory for one SPI falls from 0.55 GB to 0.24 GB for 20 processes × 1000 samples, from 3.1 GB to 0.4 GB for 60 × 1000, and from 3.3 GB to 0.6 GB for 30 × 3000.
   What still grows with the square of the number of processes is the cached result, real and on the non-negative frequencies (0.11 GB for 60 × 1000).
   Values are unchanged, bit for bit, so `COMPUTATION_VERSION` is unchanged.
+- **Breaking for anyone who filters on a module code: the codes `M01` to `M14` and `MXX` are no longer SPI labels in the bundled configs.**
+  The codes are the module assignments of the pyspi paper (Cliff et al. 2023).
+  Of the paper's 237 SPIs, 147 are among the 244 SPIs of `full`, and no SPI added since the paper can get a code.
+  In 3.0.0 and 3.0.1 a further 67 SPIs, added in 3.0, carried a code that the paper did not give them.
+  The paper's assignments are now listed in [`docs/paper_modules.md`](docs/paper_modules.md), which also shows how to write a config of one module's SPIs.
+  `filter_spis(["M05"])` on a bundled config raises `ValueError` and points to that page.
+  A config of your own that carries the codes loads as before, and they stay ordinary labels of its SPIs.
+  Every other label is unchanged, as are all identifiers and values, so `COMPUTATION_VERSION` is unchanged.
 
 ### Added
 
 - **13 new SPIs in `full`**, which goes from 231 to 244.
   They are in no other bundled config.
   No existing identifier or value changes, so `COMPUTATION_VERSION` is unchanged.
-  All thirteen carry the module code `MXX`, including the new `pec` and `tlmi` entries, whose classes have a module: the modules are the assignments of Cliff et al. (2023), which did not include them.
   - **`SlidingWindowCorrelation`** (2): `swc_rms_w-50` and `swc_sd_w-50`, the root-mean-square size and the standard deviation of Pearson's correlation over sliding windows of 50 samples (Sakoğlu et al. 2010; Hutchison et al. 2013).
     They respond to relationships that exist only locally, such as coupling that comes and goes or changes sign.
     Both are undirected and unsigned; `swc_sd_w-50` is a `profile`.
@@ -75,6 +82,7 @@
 References:
 
 - Brookes, M. J. et al. (2011). *PNAS* 108, 16783.
+- Cliff, O. M. et al. (2023). *Nat. Comput. Sci.* 3, 883.
 - Gharghabi, S. et al. (2018). *IEEE ICDM 2018*, 965.
 - Gharghabi, S. et al. (2020). *Data Min. Knowl. Discov.* 34, 1104.
 - Hipp, J. F. et al. (2012). *Nat. Neurosci.* 15, 884.

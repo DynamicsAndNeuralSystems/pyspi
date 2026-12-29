@@ -39,6 +39,12 @@ def _as_label_list(labels):
 
 
 def _is_module_label(label):
+    """
+    Whether a label is a module code: ``M`` and two digits, or ``MXX``.
+
+    The bundled configs carry none; a user's config may still carry those of
+    the pyspi paper (``docs/paper_modules.md``).
+    """
     return (
         isinstance(label, str)
         and len(label) == 3
@@ -62,6 +68,9 @@ def _merge_spi_labels(spi, family_labels=None, config_labels=None):
     the class, or else the config, declares another. A ``ValueError`` is
     raised for a contradictory pair, for two kinds, and for ``inverted`` on
     anything but a ``strength`` that is not ``signed``.
+
+    In a config that still carries the paper's module codes, a code on a
+    config entry replaces the one on its class entry.
     """
     labels = list(getattr(spi, "labels", []))
     family_labels = _as_label_list(family_labels)
@@ -871,8 +880,8 @@ class Calculator:
 
         - ``"full"``: every SPI.
         - ``"fast"``: all but the slowest SPIs.
-        - ``"sonnet"``: 14 representative SPIs, one from each module
-          (M01-M14) except M07, which has no bundled SPI, and two from M14.
+        - ``"sonnet"``: 14 SPIs, a fixed list that represents the modules of
+          the pyspi paper (see ``docs/paper_modules.md``).
         - ``"fabfour"``: 4 SPIs: covariance, Spearman's correlation, directed
           information and power-envelope correlation.
         - ``"benchmarked_p80"``, ``"_p90"``, ``"_p95"``, ``"_p99"``: about
