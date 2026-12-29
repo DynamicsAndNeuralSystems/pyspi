@@ -311,6 +311,9 @@ def test_every_spi_has_one_module_label(entries_by_config):
 # entry has a module code must set MXX itself.
 ADDED_WITHOUT_A_MODULE = {
     "swc_rms_w-50", "swc_sd_w-50", "mpdist_m-50",
+    "fmi_acf1_w-50_gaussian", "fmi_sd_w-50_gaussian",
+    "fmi_acf1_w-25_gaussian", "fmi_sd_w-25_gaussian",
+    "ffmi_acf1_w-50_gaussian", "ffmi_sd_w-50_gaussian",
     "pec_fs-1_fmin-0-25_fmax-0-5", "pec_orth_fs-1_fmin-0-25_fmax-0-5",
     "tlmi_peak_L-10_kraskov_NN-4_DCE-AUTO", "tlmi_lag_L-10_kraskov_NN-4",
 }

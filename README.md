@@ -90,12 +90,12 @@ The [walkthrough tutorials](https://time-series-features.gitbook.io/pyspi/instal
 
 ## Choosing an SPI set
 
-Computing all 238 SPIs is expensive, and cost grows steeply in both the number of processes *M* and the series length *T*.
+Computing all 244 SPIs is expensive, and cost grows steeply in both the number of processes *M* and the series length *T*.
 `config=` takes either a bundled name or a path to your own YAML:
 
 | `config=` | SPIs | Use when |
 |:----------|-----:|:---------|
-| `"full"` (default) | 238 | You want everything and can afford it. |
+| `"full"` (default) | 244 | You want everything and can afford it. |
 | `"benchmarked_p99"` | 229 | Everything in the 3.0 `full` except `bary_softdtw_corr` and `gpfit_RBF`, which cost more than the other 229 together. |
 | `"benchmarked_p95"` | 213 | p90 plus costlier settings of its methods. |
 | `"benchmarked_p90"` | 207 | Large batches. |

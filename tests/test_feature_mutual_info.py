@@ -17,7 +17,7 @@ import yaml
 
 import pyspi
 from pyspi.base import NotAppropriate
-from pyspi.calculator import Calculator
+from pyspi.calculator import Calculator, load_spis_from_yaml, resolve_config
 from pyspi.data import Data
 from pyspi.quality import Quality
 from pyspi.statistics import infotheory
@@ -351,13 +351,19 @@ def test_invalid_arguments_are_refused(cls, kwargs, error, match):
         cls(**kwargs)
 
 
-def test_neither_class_is_in_a_bundled_config():
+def test_the_variants_in_the_bundled_configs():
+    """Four of the source-feature SPI and two of the paired one, in ``full`` only."""
     configs = sorted(Path(pyspi.__file__).parent.rglob("*.yaml"))
     assert configs
     for path in configs:
         text = path.read_text(encoding="utf-8")
         for cls in CLASSES:
-            assert cls.__name__ not in text, path.name
+            assert (cls.__name__ in text) == (path.name == "full.yaml"), path.name
+    bundled = [ident for ident in load_spis_from_yaml(resolve_config("full"), quiet=True)
+               if ident.startswith(("fmi_", "ffmi_"))]
+    assert bundled == ["fmi_acf1_w-50_gaussian", "fmi_sd_w-50_gaussian",
+                       "fmi_acf1_w-25_gaussian", "fmi_sd_w-25_gaussian",
+                       "ffmi_acf1_w-50_gaussian", "ffmi_sd_w-50_gaussian"]
 
 
 @pytest.mark.parametrize("estimator", ESTIMATORS)

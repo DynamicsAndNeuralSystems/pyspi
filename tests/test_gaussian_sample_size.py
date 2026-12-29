@@ -142,7 +142,10 @@ def test_through_the_calculator_the_cells_are_nan_with_the_reason(tmp_path):
 
 
 def test_no_bundled_gaussian_spi_is_refused_at_T_100():
-    """T = 100 is far above every bundled embedding's threshold."""
+    """T = 100 is far above every bundled embedding's threshold.
+
+    Only a sliding window of 50 samples needs more (101), by its own limit.
+    """
     from importlib import resources
 
     full = yaml.safe_load(
@@ -155,6 +158,10 @@ def test_no_bundled_gaussian_spi_is_refused_at_T_100():
         for kwargs in spec.get("configs") or [{}]:
             kwargs = {k: v for k, v in kwargs.items() if k != "labels"}
             if kwargs.get("estimator", "gaussian") != "gaussian":
+                continue
+            if kwargs.get("window") == 50:
+                with pytest.raises(NotAppropriate, match="at least 2 . 50 . 1 = 101"):
+                    getattr(it, cls_name)(**kwargs).multivariate(data)
                 continue
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
