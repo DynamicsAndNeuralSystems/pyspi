@@ -1041,6 +1041,7 @@
   "lcss_constraint-sakoe-chiba",
   "bary_dtw_corr",
   "bary_softdtw_corr",
+  "mpdist_m-50",
   "anm",
   "cds",
   "reci",

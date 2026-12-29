@@ -43,17 +43,22 @@
 
 ### Added
 
-- **2 new SPIs in `full`**, which goes from 231 to 233.
+- **3 new SPIs in `full`**, which goes from 231 to 234.
   They are in no other bundled config.
   No existing identifier or value changes, so `COMPUTATION_VERSION` is unchanged.
-  Both carry the module code `MXX`: the modules are the assignments of Cliff et al. (2023), which did not include them.
+  All three carry the module code `MXX`: the modules are the assignments of Cliff et al. (2023), which did not include them.
   - **`SlidingWindowCorrelation`** (2): `swc_rms_w-50` and `swc_sd_w-50`, the root-mean-square size and the standard deviation of Pearson's correlation over sliding windows of 50 samples (Sakoğlu et al. 2010; Hutchison et al. 2013).
     They respond to relationships that exist only locally, such as coupling that comes and goes or changes sign.
     Both are undirected and unsigned; `swc_sd_w-50` is a `profile`.
     A series shorter than 100 samples is not appropriate.
+  - **`MatrixProfileDistance`** (1): `mpdist_m-50`, the matrix-profile distance MPdist (Gharghabi et al. 2018, 2020), which is small when two series share enough similar subsequences of 50 samples, wherever and in whatever order these occur.
+    It is undirected and `inverted` (lower means more alike).
+    A series shorter than 100 samples is not appropriate.
 
 References:
 
+- Gharghabi, S. et al. (2018). *IEEE ICDM 2018*, 965.
+- Gharghabi, S. et al. (2020). *Data Min. Knowl. Discov.* 34, 1104.
 - Hutchison, R. M. et al. (2013). *NeuroImage* 80, 360.
 - Sakoğlu, Ü. et al. (2010). *MAGMA* 23, 351.
 
